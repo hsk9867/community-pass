@@ -20,7 +20,7 @@
     list: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="10" width="36" height="46" rx="4"/><path d="M23 23h18M23 33h18M23 43h10"/></svg>'
   };
   /* 시설 사진 (이용권에 따로 올린 사진이 없으면 시설별 기본 사진) */
-  var PH = { gym: 'img/fac-gym.jpg', study: 'img/fac-study.jpg', golf: 'img/fac-golf.jpg', locker: 'img/fac-locker.jpg' };
+  var PH = { gym: 'img/art-gym.jpg', study: 'img/art-study.jpg', golf: 'img/art-golf.jpg', locker: 'img/art-locker.jpg' };
   function art(kind, photo) { photo = photo || PH[kind]; return photo ? '<div class="art ph-' + kind + '" style="background-image:url(\'' + esc(photo) + '\')"></div>' : '<div class="art ' + kind + '">' + (IC[kind] || '') + '</div>'; }
   function tags(i) { var p = pct(i); return '<div class="tags">' + (i.soldout ? '<span class="badge out">마감</span>' : '') + (p ? '<span class="badge sale">' + p + '%</span>' : '') + '</div>'; }
   function priceHtml(i) { var p = pct(i); return '<div class="pr num">' + (p ? '<em>' + p + '%</em>' : '') + won(i.price) + (p ? '<del>' + won(i.listPrice) + '</del>' : '') + '</div>'; }

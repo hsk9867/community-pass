@@ -52,7 +52,7 @@ var IC = {
   my: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="10" width="36" height="46" rx="4"/><path d="M23 23h18M23 33h18M23 43h10"/></svg>',
   guide: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 54h48M14 54V22l14-8v40M28 54V28l18-6v32M19 28v3M19 36v3M19 44v3M34 34v3M34 42v3M40 32v3M40 40v3"/></svg>'
 };
-var L = [['헬스장', 'img/fac-gym.jpg', 'gym'], ['독서실', 'img/fac-study.jpg'], ['골프연습장', 'img/fac-golf.jpg'], ['골프장 라커', 'img/fac-locker.jpg'], ['마이페이지', '', 'my'], ['이용 안내', '', 'guide']];
+var L = [['헬스장', 'img/art-gym.jpg', 'gym'], ['독서실', 'img/art-study.jpg'], ['골프연습장', 'img/art-golf.jpg'], ['골프장 라커', 'img/art-locker.jpg'], ['마이페이지', '', 'my'], ['이용 안내', '', 'guide']];
 var ph = function (x) { return '<div class="art' + (x[2] === 'gym' ? ' ph-gym' : '') + '" style="background-image:url(' + x[1] + ')"></div>'; };
 document.getElementById('q0').innerHTML = L.map(function (x) { return '<a class="qcard" href="#"><b>' + x[0] + '</b><div class="cir">' + (x[1] ? ph(x) : '<div class="art ' + (x[2] === 'my' ? 'list' : 'sky') + '">' + IC[x[2]] + '</div>') + '</div></a>'; }).join('');
 document.getElementById('q1').innerHTML = L.map(function (x) { return '<a href="#"><div class="ph">' + (x[1] ? '<div class="art" style="background-image:url(' + x[1] + ')"></div>' : '<div class="art ' + (x[2] === 'my' ? 'locker' : 'sky') + '">' + IC[x[2]] + '</div>') + '</div><div class="lb">' + x[0] + '<i>›</i></div></a>'; }).join('');

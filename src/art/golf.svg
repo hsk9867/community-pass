@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <linearGradient id="room" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f4d36"/><stop offset="1" stop-color="#2c6a49"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fc0f0"/><stop offset="1" stop-color="#d9efff"/></linearGradient>
+    <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9152"/><stop offset="1" stop-color="#5fb36d"/></linearGradient>
+    <linearGradient id="mat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc983"/><stop offset="1" stop-color="#93d698"/></linearGradient>
+    <radialGradient id="spot" cx=".5" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="800" height="560" fill="url(#room)"/>
+  <!-- 그물 -->
+  <g stroke="#ffffff" stroke-opacity=".08" stroke-width="2">
+    <path d="M0 40 H800 M0 80 H800 M0 120 H800 M0 160 H800 M0 200 H800 M0 240 H800 M0 280 H800 M0 320 H800 M0 360 H800 M0 400 H800 M0 440 H800 M0 480 H800 M0 520 H800"/>
+    <path d="M40 0 V560 M80 0 V560 M120 0 V560 M160 0 V560 M640 0 V560 M680 0 V560 M720 0 V560 M760 0 V560"/>
+  </g>
+  <!-- 스크린 -->
+  <g>
+    <rect x="150" y="70" width="500" height="320" rx="8" fill="#0f2a1d"/>
+    <rect x="162" y="82" width="476" height="296" rx="4" fill="url(#sky)"/>
+    <path d="M162 270 C250 230 330 250 400 236 C480 222 560 240 638 222 V378 H162Z" fill="#7cc27f"/>
+    <path d="M162 300 C260 280 340 300 420 284 C500 270 580 288 638 278 V378 H162Z" fill="#59a95f"/>
+    <path d="M330 378 C370 330 400 300 410 262 C420 300 450 330 490 378Z" fill="#9edc96"/>
+    <ellipse cx="410" cy="262" rx="30" ry="7" fill="#b9ecae"/>
+    <rect x="409" y="222" width="3" height="40" fill="#fff"/><path d="M412 222 L434 230 L412 238Z" fill="#ff5a4f"/>
+    <g fill="#4a9b58"><circle cx="200" cy="262" r="20"/><circle cx="224" cy="256" r="16"/><circle cx="600" cy="244" r="22"/><circle cx="578" cy="252" r="15"/></g>
+    <g fill="#fff" opacity=".9"><ellipse cx="240" cy="130" rx="40" ry="12"/><ellipse cx="270" cy="122" rx="26" ry="12"/><ellipse cx="540" cy="150" rx="46" ry="12"/></g>
+    <path d="M400 378 Q430 220 520 160" stroke="#fff" stroke-width="3" stroke-dasharray="6 8" fill="none" opacity=".9"/>
+    <rect x="178" y="96" width="110" height="34" rx="6" fill="#0f2a1d" opacity=".75"/>
+    <text x="233" y="119" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="16" fill="#fff">235 m</text>
+  </g>
+  <!-- 바닥 잔디 -->
+  <rect y="560" width="800" height="240" fill="url(#turf)"/>
+  <g stroke="#2f7a42" stroke-width="2" opacity=".35"><path d="M0 610 H800 M0 670 H800 M0 740 H800"/></g>
+  <!-- 타석 매트 -->
+  <path d="M250 600 H550 L600 760 H200 Z" fill="#2b6b3d"/>
+  <path d="M262 606 H538 L584 752 H216 Z" fill="url(#mat)"/>
+  <path d="M400 606 V752" stroke="#fff" stroke-opacity=".35" stroke-width="3"/>
+  <!-- 티 + 공 -->
+  <rect x="396" y="676" width="8" height="18" rx="2" fill="#f2b632"/>
+  <circle cx="400" cy="664" r="15" fill="#fff"/>
+  <g fill="#d9dde3"><circle cx="394" cy="660" r="2"/><circle cx="403" cy="657" r="2"/><circle cx="406" cy="666" r="2"/><circle cx="396" cy="669" r="2"/></g>
+  <ellipse cx="400" cy="694" rx="14" ry="4" fill="#000" opacity=".2"/>
+  <!-- 볼 공급기 -->
+  <g>
+    <rect x="640" y="590" width="110" height="140" rx="12" fill="#e9ecf1"/>
+    <rect x="640" y="590" width="110" height="26" rx="12" fill="#cdd3dc"/>
+    <rect x="658" y="632" width="74" height="40" rx="6" fill="#1f2530"/>
+    <rect x="664" y="638" width="62" height="28" rx="4" fill="#4fd17a" opacity=".85"/>
+    <g fill="#fff"><circle cx="672" cy="700" r="9"/><circle cx="692" cy="704" r="9"/><circle cx="712" cy="700" r="9"/><circle cx="682" cy="716" r="9"/><circle cx="702" cy="716" r="9"/></g>
+    <ellipse cx="695" cy="736" rx="66" ry="10" fill="#000" opacity=".15"/>
+  </g>
+  <!-- 골프백 (왼쪽) -->
+  <g>
+    <ellipse cx="110" cy="752" rx="64" ry="12" fill="#000" opacity=".18"/>
+    <rect x="70" y="560" width="84" height="190" rx="26" fill="#f4f5f7"/>
+    <rect x="70" y="620" width="84" height="20" fill="#1f5d3c"/>
+    <rect x="80" y="670" width="64" height="60" rx="14" fill="#e3e6ea"/>
+    <path d="M86 560 L74 470 M108 560 L110 456 M132 560 L148 478" stroke="#8c95a3" stroke-width="6" stroke-linecap="round"/>
+    <rect x="60" y="452" width="30" height="22" rx="8" fill="#1f2530"/><rect x="96" y="440" width="30" height="22" rx="8" fill="#c94f4f"/><rect x="134" y="462" width="30" height="22" rx="8" fill="#1f2530"/>
+  </g>
+  <!-- 클럽 (매트에 기댐) -->
+  <path d="M520 560 L470 700" stroke="#b8c0cc" stroke-width="6" stroke-linecap="round"/>
+  <rect x="512" y="540" width="14" height="40" rx="6" transform="rotate(20 519 560)" fill="#1f2530"/>
+  <path d="M458 700 L490 700 Q498 714 484 716 L452 714Z" fill="#596173"/>
+  <rect width="800" height="800" fill="url(#spot)"/>
+</svg>
