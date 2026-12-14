@@ -62,7 +62,7 @@
     shell('');
     var items = shown();
     var slides = [
-      ['sky', S.tagline, S.name + '\n이용권 신청', S.openNote, 'list.html', '이용권 보러 가기', 'img/hero-1.jpg']
+      ['sky', S.tagline, S.name + '\n이용권 신청', S.openNote, 'list.html', '이용권 보러 가기', 'img/hero-2.jpg']
     ];
     var quick = C.cats.map(function (c) { return [c.desc.split(' ').slice(0, 2).join(' '), c.short, 'list.html?cat=' + c.id, c.id]; })
       .concat([['신청한 이용권 확인', '마이페이지', 'mypage.html', 'list'], ['처음이신가요', '이용 안내', '#guide', 'sky']]);
