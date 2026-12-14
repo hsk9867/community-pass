@@ -45,7 +45,7 @@
     $('mbtn').onclick = function () { d.classList.toggle('on'); };
     document.querySelectorAll('[data-lo]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); CP.signout().then(function () { location.href = 'index.html'; }); }; });
     var f = document.createElement('footer'); f.className = 'ft';
-    f.innerHTML = '<div class="wrap"><div class="links"><a href="index.html#guide">이용 안내</a><a href="index.html#faq">자주 묻는 질문</a><a href="mypage.html">마이페이지</a><a href="admin.html">관리자</a></div>' +
+    f.innerHTML = '<div class="wrap"><div class="links"><a href="index.html#guide">이용 안내</a><a href="index.html#faq">자주 묻는 질문</a><a href="mypage.html">마이페이지</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="admin.html">관리자</a></div>' +
       '<p><b>' + esc(S.name) + '</b>' + (S.phone ? ' · 문의 ' + esc(S.phone) : '') + '</p>' + (S.bizInfo ? '<p>' + esc(S.bizInfo) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(S.name) + '</p></div>';
     document.body.appendChild(f);
     var fab = document.createElement('div'); fab.className = 'fab';
@@ -174,6 +174,29 @@
   };
   function fmtPhone(s) { var d = String(s).replace(/\D/g, '').slice(0, 11); return d.length > 7 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; }
 
+  /* ---------- 개인정보처리방침 (2026-12-14 초안: 변호사 검토본을 받으면 이 내용을 바꿈. 노란 칸은 확정 후 채움) ---------- */
+  P.privacy = function (el) {
+    shell(''); document.title = '개인정보처리방침 | ' + S.name;
+    var T = function (t) { return '<span class="todo">' + t + '</span>'; };
+    el.innerHTML = '<div class="wrap"><div class="form-wrap policy" style="max-width:820px"><div class="page-h" style="padding-top:0"><h1>개인정보처리방침</h1><p>' + esc(S.name) + ' 커뮤니티 이용권 신청 사이트</p></div>' +
+      '<p class="draft">검토 중인 초안입니다. 노란 칸은 내용이 확정되면 채워 넣습니다.</p>' +
+      '<p>' + T('[관리 주체 — 입주자대표회의 또는 관리사무소]') + '(이하 "관리 주체")는 입주민의 개인정보를 소중히 다루며, 「개인정보 보호법」에 따라 아래와 같이 처리합니다.</p>' +
+      '<h2>1. 수집하는 항목과 이용 목적</h2><table><tr><th>구분</th><th>항목</th><th>목적</th></tr>' +
+      '<tr><td>회원가입 (필수)</td><td>아이디, 비밀번호, 이름, 동·호수, 연락처</td><td>입주민 확인, 회원 관리, 문의 응대</td></tr>' +
+      '<tr><td>회원가입 (선택)</td><td>생년월일</td><td>경로 할인 이용권 대상 확인</td></tr>' +
+      '<tr><td>이용권 신청</td><td>이용자 이름, 동·호수, 연락처, 생년월일(선택), 남긴 말</td><td>신청 접수·확정 안내, 시설 출입 등록, 이용요금의 관리비 부과</td></tr></table>' +
+      '<p>동의하지 않을 수 있습니다. 다만 필수 항목에 동의하지 않으면 회원가입과 이용권 신청을 할 수 없습니다.</p>' +
+      '<h2>2. 보관 기간과 파기</h2><ul><li>회원 정보: 회원 탈퇴 때까지 보관하고, 탈퇴하면 바로 삭제합니다.</li><li>이용권 신청 내역: 이용 기간이 끝난 뒤 ' + T('[보관 기간]') + ' 동안 보관합니다. (관리비 정산과 문의 확인용)</li></ul>' +
+      '<p>보관 기간이 지난 정보는 복구할 수 없도록 삭제하고, 출력물은 분쇄하거나 소각합니다.</p>' +
+      '<h2>3. 제3자 제공</h2><p>입주민의 개인정보를 외부에 제공하지 않습니다. 다만 법령에 따라 수사기관 등이 요청하는 경우는 예외로 합니다.</p>' +
+      '<h2>4. 처리 위탁</h2><table><tr><th>받는 곳</th><th>맡기는 일</th></tr><tr><td>' + T('[시스템 운영 업체]') + '</td><td>이용권 신청 시스템 운영과 유지관리</td></tr><tr><td>' + T('[서버 업체]') + '</td><td>사이트 운영 서버와 데이터 저장</td></tr></table>' +
+      '<h2>5. 안전하게 지키기 위한 조치</h2><ul><li>사이트 접속은 암호화(HTTPS)합니다.</li><li>비밀번호는 되돌릴 수 없는 방식으로 암호화해 저장하므로 관리자도 알 수 없습니다.</li><li>권한이 있는 관리자만 개인정보를 볼 수 있습니다.</li></ul>' +
+      '<h2>6. 입주민의 권리</h2><p>언제든지 자기 정보를 보거나 고칠 수 있습니다(마이페이지 › 내 정보). 회원 탈퇴, 삭제, 처리 정지를 원하시면 아래 담당자에게 연락해 주십시오. 만 14세 미만은 회원가입을 받지 않습니다.</p>' +
+      '<h2>7. 개인정보 보호책임자</h2><table><tr><th>책임자</th><td>' + T('[이름·직책]') + '</td></tr><tr><th>연락처</th><td>' + (S.phone ? esc(S.phone) : T('[연락처]')) + '</td></tr></table>' +
+      '<p>개인정보 침해에 대한 신고·상담은 개인정보침해신고센터(국번 없이 118, privacy.kisa.or.kr), 개인정보분쟁조정위원회(1833-6972, kopico.go.kr)에도 할 수 있습니다.</p>' +
+      '<h2>8. 바뀌는 경우</h2><p>이 방침이 바뀌면 사이트에 미리 알립니다. 시행일: ' + T('[운영 시작일]') + '</p></div></div>';
+  };
+
   /* ---------- 신청 완료 ---------- */
   P.done = function (el) {
     shell(''); var r = null; try { r = JSON.parse(sessionStorage.getItem('cp_last')); } catch (e) {}
@@ -213,7 +236,7 @@
       '<div class="f"><label>생년월일</label><input name="birth" inputmode="numeric" placeholder="예: 19800101" maxlength="8"><small>경로 할인 이용권을 신청하실 분은 적어 주십시오.</small></div></div>' +
       '<div class="box"><h2>약관 동의</h2><label class="agree"><input type="checkbox" name="all"><span><b>전체 동의</b></span></label>' +
       '<label class="agree"><input type="checkbox" name="a1"><span>이용약관에 동의합니다. <b>(필수)</b></span></label>' +
-      '<label class="agree"><input type="checkbox" name="a2"><span>회원 관리와 이용권 신청 확인을 위해 아이디, 이름, 동·호수, 연락처, 생년월일을 수집·이용하는 데 동의합니다. 탈퇴 시 바로 삭제합니다. <b>(필수)</b></span></label>' +
+      '<label class="agree"><input type="checkbox" name="a2"><span>회원 관리와 이용권 신청 확인을 위해 아이디, 이름, 동·호수, 연락처, 생년월일을 수집·이용하는 데 동의합니다. 탈퇴 시 바로 삭제합니다. <a href="privacy.html" target="_blank" style="text-decoration:underline">처리방침 보기</a> <b>(필수)</b></span></label>' +
       '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">가입하기</button></div>' +
       '<p style="text-align:center;color:var(--ink2);font-size:14.5px">이미 회원이신가요? <a href="login.html?next=' + encodeURIComponent(next) + '" style="font-weight:700;text-decoration:underline">로그인</a></p></form></div>';
     var f = $('jf');

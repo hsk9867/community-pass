@@ -261,3 +261,7 @@ button.tab { cursor: pointer; }
 /* 2026-12-14 상품별 이용약관 */
 .terms { margin: 0 0 14px; padding: 14px 16px 14px 34px; background: #f6f7f9; border-radius: 12px; color: var(--ink2); font-size: 13.5px; line-height: 1.7; display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
 .dsec .terms { max-height: none; font-size: 14.5px; }
+.policy h2 { font-size: 18px; margin: 28px 0 10px; } .policy p, .policy li { line-height: 1.75; color: var(--ink2); font-size: 15px; } .policy ul { padding-left: 20px; margin: 6px 0; }
+.policy table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; } .policy th, .policy td { border: 1px solid var(--line); padding: 9px 11px; text-align: left; vertical-align: top; line-height: 1.6; } .policy th { background: #f6f7f9; white-space: nowrap; }
+.policy .todo { background: #fff3da; color: #9a6400; padding: 1px 6px; border-radius: 4px; font-weight: 600; }
+.policy .draft { background: #fff8e6; border: 1px solid #f3dca6; color: #7a5200; border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 18px; }
