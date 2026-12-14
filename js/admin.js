@@ -115,14 +115,15 @@
           '<label class="w2">이용권 이름<input data-f="name" value="' + esc(i.name) + '"></label><label class="w2">한 줄 설명<input data-f="sum" value="' + esc(i.sum || '') + '"></label>' +
           '<label>이용기간<input data-f="period" value="' + esc(i.period || '') + '" placeholder="2026.12.01 ~ 2026.12.31"></label><label>금액(원)<input data-f="price" type="number" min="0" step="1000" value="' + (+i.price || 0) + '"></label>' +
           '<label>정가(할인 표시용)<input data-f="listPrice" type="number" min="0" step="1000" value="' + (+i.listPrice || 0) + '"></label><label>1인 최대 수량<input data-f="max" type="number" min="1" max="9" value="' + (+i.max || 1) + '"></label>' +
-          '<label class="w4">상세 설명<textarea data-f="desc">' + esc(i.desc || '') + '</textarea></label></div>' +
+          '<label class="w4">상세 설명<textarea data-f="desc">' + esc(i.desc || '') + '</textarea></label>' +
+          '<label class="w4">이용약관 (한 줄에 한 조항, 비우면 약관 동의 없이 신청)<textarea data-f="terms" style="min-height:140px">' + esc((Array.isArray(i.terms) ? i.terms : [i.terms || '']).join('\n')) + '</textarea></label></div>' +
           '<div class="ops"><label class="ck"><input type="checkbox" data-f="visible"' + (i.visible !== false ? ' checked' : '') + '> 사이트에 노출</label><label class="ck"><input type="checkbox" data-f="soldout"' + (i.soldout ? ' checked' : '') + '> 신청 마감</label>' +
           '<span class="cnt">신청 ' + (cn[i.id] || 0) + '건</span><button class="btn sm" data-copy="' + n + '">복사(다음 달용)</button><button class="del" data-rm="' + n + '">삭제</button></div></div>';
       }).join('') + '<div class="savebar"><button class="btn dark" id="isave">이용권 저장</button></div>';
     view.querySelectorAll('.it [data-f]').forEach(function (el) {
       el.oninput = el.onchange = function () {
         var i = C.items[+el.closest('.it').dataset.n], f = el.dataset.f;
-        i[f] = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Math.max(0, +el.value || 0) : el.value);
+        i[f] = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Math.max(0, +el.value || 0) : f === 'terms' ? el.value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean) : el.value);
       };
     });
     $('add').onclick = function () { C.items.unshift({ id: 'p' + Date.now().toString(36), cat: C.cats[0].id, name: '', sum: '', period: '', price: 0, listPrice: 0, max: 1, soldout: false, visible: false, desc: '' }); drawItems(); toast('맨 위에 빈 이용권을 추가했습니다. 내용을 적고 저장하세요.'); };

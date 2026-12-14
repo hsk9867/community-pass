@@ -119,9 +119,10 @@
       (max > 1 ? '<div><dt>수량</dt><dd><span class="qty"><button id="qm" aria-label="줄이기">−</button><span class="num" id="qn">1</span><button id="qp" aria-label="늘리기">＋</button></span></dd></div>' : '') + '</dl>' +
       '<div class="total"><span>신청 금액</span><b class="num" id="tot">' + won(i.price) + '</b></div>' +
       '<div class="buy-bar"><button class="btn dark full" id="go"' + (i.soldout ? ' disabled' : '') + '>' + (i.soldout ? '신청이 마감되었습니다' : '신청하기') + '</button></div></div></div>' +
-      '<nav class="dtabs"><a href="#d1" class="on">내용</a><a href="#d2">비용</a><a href="#d3">신청 시 주의사항</a><a href="#d4">취소 안내</a></nav>' +
+      '<nav class="dtabs"><a href="#d1" class="on">내용</a><a href="#d2">비용</a>' + (terms(i).length ? '<a href="#d5">이용약관</a>' : '') + '<a href="#d3">신청 시 주의사항</a><a href="#d4">취소 안내</a></nav>' +
       '<section class="dsec" id="d1"><h2>이용권 안내</h2><div class="tx">' + esc(i.desc || '') + '</div></section>' +
       '<section class="dsec" id="d2"><h2>비용</h2><div class="note">' + esc(i.name) + ' — <b class="num">' + won(i.price) + '</b>' + (p ? ' (정가 ' + won(i.listPrice) + ', ' + p + '% 할인)' : '') + '<br>이 사이트에서는 결제하지 않으며, 신청이 확정되면 납부 방법을 안내해 드립니다.</div></section>' +
+      (terms(i).length ? '<section class="dsec" id="d5"><h2>이용약관</h2>' + termsList(i) + '</section>' : '') +
       '<section class="dsec" id="d3"><h2>신청 시 주의사항</h2><ul>' + C.notice.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></section>' +
       '<section class="dsec" id="d4"><h2>취소 안내</h2><ul>' + C.refund.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></section>' +
       (others.length ? '<section class="sec"><div class="sec-h"><div><h2>같은 시설의 다른 이용권</h2></div></div><div class="grid">' + others.map(function (x) { return card(x); }).join('') + '</div></section>' : '') + '</div>';
@@ -131,6 +132,10 @@
     var tabs = el.querySelectorAll('.dtabs a');
     tabs.forEach(function (a) { a.onclick = function () { tabs.forEach(function (t) { t.classList.toggle('on', t === a); }); }; });
   };
+
+  /* 2026-12-14 상품별 이용약관 (단지 신청서 내용). 관리자에서 한 줄에 한 조항으로 고칠 수 있음 */
+  function terms(i) { return (Array.isArray(i.terms) ? i.terms : String(i.terms || '').split('\n')).map(function (t) { return String(t).trim(); }).filter(Boolean); }
+  function termsList(i) { return '<ol class="terms">' + terms(i).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>'; }
 
   /* ---------- 신청서 (회원만) ---------- */
   P.apply = function (el) {
@@ -149,6 +154,7 @@
       '<div class="f"><label>남기실 말씀</label><textarea name="memo" maxlength="300" placeholder="요청 사항이 있으면 적어 주십시오."></textarea></div></div>' +
       '<div class="box"><h2>확인 사항</h2><ul style="padding-left:18px;color:var(--ink2);font-size:14px;display:grid;gap:5px;margin-bottom:14px">' + C.notice.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
       '<label class="agree"><input type="checkbox" name="a1"><span>위 주의사항과 취소 안내를 확인했습니다. <b>(필수)</b></span></label>' +
+      (terms(i).length ? '</div><div class="box"><h2>이용약관</h2>' + termsList(i) + '<label class="agree"><input type="checkbox" name="a2"><span>위 이용약관을 모두 읽었으며 동의합니다. <b>(필수)</b></span></label>' : '') +
       '<p class="err" id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">신청서 제출하기</button></div></form></div>';
     var f = $('af'); f.phone.oninput = function () { f.phone.value = fmtPhone(f.phone.value); };
     f.onsubmit = function (e) {
@@ -159,6 +165,7 @@
       else if (v('phone').replace(/\D/g, '').length < 10) err = '연락처를 정확히 적어 주십시오.';
       else if (v('birth') && !/^(19|20)\d{6}$/.test(v('birth'))) err = '생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)';
       else if (!f.a1.checked) err = '확인 사항에 체크해 주십시오.';
+      else if (f.a2 && !f.a2.checked) err = '이용약관에 동의해 주십시오.';
       $('err').textContent = err; if (err) return;
       CP.apply({ itemId: i.id, itemName: i.name, cat: i.cat, catName: c.name, period: i.period, price: i.price, qty: n, amount: i.price * n, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), memo: v('memo') })
         .then(function (r) { try { sessionStorage.setItem('cp_last', JSON.stringify(r)); } catch (e2) {} location.href = 'done.html'; })

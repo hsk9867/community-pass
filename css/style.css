@@ -257,3 +257,7 @@ button.tab { cursor: pointer; }
 /* 카드뉴스 버튼을 제목에서 조금 더 아래로 */
 .hero .tx .btn { margin-top: 72px; }
 @media (max-width: 720px) { .hero .tx .btn { margin-top: 52px; } }
+
+/* 2026-12-14 상품별 이용약관 */
+.terms { margin: 0 0 14px; padding: 14px 16px 14px 34px; background: #f6f7f9; border-radius: 12px; color: var(--ink2); font-size: 13.5px; line-height: 1.7; display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+.dsec .terms { max-height: none; font-size: 14.5px; }
