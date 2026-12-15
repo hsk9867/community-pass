@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>본사 통합관리자</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css?v=20261214c">
+<style>
+body { background: #f6f7f9; }
+.login { max-width: 380px; margin: 14vh auto 0; padding: 0 20px; } .login .box { padding: 28px; } .login h1 { font-size: 21px; margin-bottom: 4px; } .login p { color: var(--ink3); font-size: 14px; margin-bottom: 18px; }
+.ahd { background: #14161c; color: #fff; position: sticky; top: 0; z-index: 20; } .ahd .wrap { max-width: 1400px; display: flex; align-items: center; gap: 22px; height: 58px; }
+.ahd b { font-size: 16px; white-space: nowrap; } .ahd b small { font-weight: 600; font-size: 11.5px; background: #3b5bdb; border-radius: 999px; padding: 3px 9px; margin-left: 8px; vertical-align: 2px; }
+#tabs { display: flex; gap: 4px; overflow-x: auto; } #tabs button { height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600; color: #b9bdc7; white-space: nowrap; } #tabs button.on { background: #fff; color: #14161c; }
+.ahd .pill { background: transparent; color: #fff; border-color: #3a3e49; }
+.amain { max-width: 1400px; margin: 0 auto; padding: 22px 20px 90px; }
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; } .kpis div { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; } .kpis small { color: var(--ink3); font-size: 13px; } .kpis b { display: block; font-size: 26px; font-weight: 800; } .kpis b i { font-style: normal; font-size: 14px; font-weight: 600; color: var(--ink3); margin-left: 3px; }
+.kpis .hot { border-color: #f3dfa8; background: #fffaf0; }
+.bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; } .bar select, .bar input { height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: #fff; } .bar input { min-width: 200px; flex: 1; max-width: 300px; }
+.cnt { color: var(--ink2); font-size: 13.5px; margin-bottom: 8px; }
+.sech { display: flex; align-items: baseline; gap: 10px; margin: 26px 0 10px; } .sech h2 { font-size: 17px; } .sech span { color: var(--ink3); font-size: 13px; }
+.tw { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; } table { width: 100%; border-collapse: collapse; font-size: 13.5px; white-space: nowrap; }
+th { text-align: left; background: #fafbfc; color: var(--ink3); font-weight: 600; font-size: 12.5px; padding: 11px 12px; border-bottom: 1px solid var(--line); } td { padding: 11px 12px; border-bottom: 1px solid var(--line2); } tr:last-child td { border-bottom: 0; }
+th.r, td.r { text-align: right; } td.memo { white-space: normal; min-width: 160px; max-width: 260px; color: var(--ink2); }
+tfoot td { background: #fafbfc; font-weight: 700; border-top: 1px solid var(--line); }
+.tag { display: inline-block; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 12px; } .tag.s1 { background: #eaf1ff; color: #1d4fd8; } .tag.s2 { background: #e6f6ee; color: #0b7a44; } .tag.s3 { background: #fff3da; color: #9a6400; } .tag.s4 { background: #f1f2f5; color: #8b8f98; }
+.tag.ex { background: #f1f2f5; color: #6b7080; margin-left: 6px; font-weight: 600; } .tag.live { background: #e6f6ee; color: #0b7a44; margin-left: 6px; }
+.meter { display: flex; align-items: center; gap: 8px; min-width: 190px; } .meter i { flex: 1; height: 8px; border-radius: 99px; background: #eef0f4; overflow: hidden; } .meter i u { display: block; height: 100%; background: #3b5bdb; border-radius: 99px; } .meter span { width: 84px; text-align: right; font-weight: 700; }
+.lnk { color: #1d4fd8; font-weight: 600; font-size: 13px; padding: 4px 6px; } .lnk.warn { color: var(--warn); } .lnk[disabled] { color: #b3b7c0; cursor: default; }
+.it { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 12px; }
+.it h3 { font-size: 15px; margin-bottom: 12px; }
+.it .g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 12px; align-items: end; } .it label { font-size: 12.5px; font-weight: 600; color: var(--ink2); display: block; }
+.it input, .it select { width: 100%; height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; margin-top: 5px; background: #fff; font-size: 14.5px; font-weight: 400; color: var(--ink); }
+.it .btn { height: 42px; }
+.pwbox { background: #eef3ff; border: 1px solid #c9d7ff; color: #1b3fa8; border-radius: 10px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; } .pwbox b { font-size: 17px; letter-spacing: .06em; margin: 0 4px; }
+.demo { background: #fff8e6; border: 1px solid #f3dfa8; color: #7a5a00; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; margin-bottom: 14px; }
+@media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .it .g { grid-template-columns: 1fr 1fr; } .it .g .btn { grid-column: 1 / -1; } .ahd .wrap { gap: 8px 10px; flex-wrap: wrap; height: auto; padding-top: 10px; } #tabs { order: 3; width: 100%; padding-bottom: 8px; } .kpis div:last-child { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<div class="login" id="login" hidden>
+  <form class="box" id="lf"><h1>본사 통합관리자 로그인</h1><p>처음 비밀번호는 0000 입니다. 로그인 후 오른쪽 위 '비밀번호 변경'에서 바꿔 주세요.</p>
+    <div class="f"><label>비밀번호</label><input id="pw" type="password" autocomplete="current-password" autofocus></div>
+    <p id="lerr" style="color:var(--warn);min-height:20px;font-size:14px;margin:0"></p><button class="btn dark full" type="submit">로그인</button></form>
+</div>
+<div id="adm" hidden>
+  <header class="ahd"><div class="wrap"><b id="a-name">JS홈스퀘어<small>본사 통합관리자</small></b><nav id="tabs"><button data-t="dash">전체 현황</button><button data-t="apps">전체 신청 내역</button><button data-t="admins">지점 관리자</button></nav>
+    <span style="margin-left:auto;display:flex;gap:8px"><button class="pill" id="chpw">비밀번호 변경</button><button class="pill" id="logout">로그아웃</button></span></div></header>
+  <main class="amain"><div class="demo">시안 단계 안내: <b>불당마을 동일하이빌</b>은 이 브라우저에 저장된 실제 시안 자료이고, <b>예시</b> 표시가 붙은 단지는 화면을 보여 드리기 위한 가상 자료입니다. 지점 관리자 계정도 이 브라우저에만 저장됩니다.</div><div id="view"></div></main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="js/data.js?v=20261214b"></script>
+<script src="js/store.js?v=20261125d"></script>
+<script src="js/super.js?v=20261215a"></script>
+</body>
+</html>
