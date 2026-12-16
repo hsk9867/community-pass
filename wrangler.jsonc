@@ -1,0 +1,8 @@
+// JS홈스퀘어 이용권 신청 시안 — Cloudflare Workers 정적 사이트 (2026-12-16 GitHub Pages 에서 옮김)
+// 배포: C:\Users\Administrator\gymbid\node_modules\.bin\wrangler deploy  (이 폴더에서)
+{
+  "name": "jshome-pass",
+  "compatibility_date": "2025-01-01",
+  "workers_dev": true,
+  "assets": { "directory": "./", "not_found_handling": "404-page" }
+}
