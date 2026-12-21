@@ -8,7 +8,7 @@
   "compatibility_date": "2025-01-01",
   "workers_dev": true,
   "routes": [{ "pattern": "pass.js-homesquare.kr", "custom_domain": true }],
-  "assets": { "directory": "./", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
+  "assets": { "directory": "./", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": true },
   "d1_databases": [
     { "binding": "DB", "database_name": "hongslab-db", "database_id": "ff8469d1-609d-4e7c-bd8c-3cd62b5c1039" }
   ],

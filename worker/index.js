@@ -332,6 +332,7 @@ const ADMIN = {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.protocol === 'http:' && url.hostname.endsWith('js-homesquare.kr')) { url.protocol = 'https:'; return Response.redirect(url.href, 301); }
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       const key = req.method + ' ' + url.pathname;
