@@ -1,8 +1,16 @@
-// JS홈스퀘어 이용권 신청 시안 — Cloudflare Workers 정적 사이트 (2026-12-16 GitHub Pages 에서 옮김)
+// JS홈스퀘어 이용권 신청 — 실제 운영용 (2026-12-21, 서버 저장)
 // 배포: C:\Users\Administrator\gymbid\node_modules\.bin\wrangler deploy  (이 폴더에서)
+// 표 만들기: wrangler d1 execute hongslab-db --remote --file migrations/0001_init.sql
+// 관리자 첫 비밀번호: wrangler secret put ADMIN_PASSWORD (직접 입력, 10자 이상). 시연용은 jshome-pass (community-pass-main 폴더)
 {
-  "name": "jshome-pass",
+  "name": "jshome-pass-live",
+  "main": "worker/index.js",
   "compatibility_date": "2025-01-01",
   "workers_dev": true,
-  "assets": { "directory": "./", "not_found_handling": "404-page" }
+  "routes": [{ "pattern": "pass.js-homesquare.kr", "custom_domain": true }],
+  "assets": { "directory": "./", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "hongslab-db", "database_id": "ff8469d1-609d-4e7c-bd8c-3cd62b5c1039" }
+  ],
+  "triggers": { "crons": ["20 18 * * *"] }
 }

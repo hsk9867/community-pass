@@ -6,3 +6,11 @@ wrangler.jsonc
 node_modules
 src
 README.md
+
+worker
+migrations
+super.html
+js/super.js
+quick-options.html
+test
+.dev.vars

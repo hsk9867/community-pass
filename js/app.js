@@ -1,5 +1,5 @@
-/* 고객 화면 — body[data-page] 로 페이지를 구분해 그립니다. */
-(function () {
+/* 고객 화면 — body[data-page] 로 페이지를 구분해 그립니다. 서버에서 내용·로그인 상태를 받은 뒤(CP.ready) 시작합니다. */
+CP.ready.then(function () {
   var C = CP.content(), S = C.site, $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var won = function (n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; };
@@ -167,8 +167,8 @@
       else if (!f.a1.checked) err = '확인 사항에 체크해 주십시오.';
       else if (f.a2 && !f.a2.checked) err = '이용약관에 동의해 주십시오.';
       $('err').textContent = err; if (err) return;
-      CP.apply({ itemId: i.id, itemName: i.name, cat: i.cat, catName: c.name, period: i.period, price: i.price, qty: n, amount: i.price * n, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), memo: v('memo') })
-        .then(function (r) { try { sessionStorage.setItem('cp_last', JSON.stringify(r)); } catch (e2) {} location.href = 'done.html'; })
+      CP.apply({ agree: f.a1.checked, agreeTerms: !f.a2 || f.a2.checked, itemId: i.id, itemName: i.name, cat: i.cat, catName: c.name, period: i.period, price: i.price, qty: n, amount: i.price * n, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), memo: v('memo') })
+        .then(function (r) { try { sessionStorage.setItem('cp_last', JSON.stringify({ no: r.no, itemName: r.itemName, period: r.period, name: r.name, dong: r.dong, ho: r.ho, amount: r.amount })); } catch (e2) {} location.href = 'done.html'; })
         .catch(function (e2) { $('err').textContent = e2.message; });
     };
   };
@@ -189,9 +189,9 @@
       '<h2>2. 보관 기간과 파기</h2><ul><li>회원 정보: 회원 탈퇴 때까지 보관하고, 탈퇴하면 바로 삭제합니다.</li><li>이용권 신청 내역: 이용 기간이 끝난 뒤 ' + T('[보관 기간]') + ' 동안 보관합니다. (관리비 정산과 문의 확인용)</li></ul>' +
       '<p>보관 기간이 지난 정보는 복구할 수 없도록 삭제하고, 출력물은 분쇄하거나 소각합니다.</p>' +
       '<h2>3. 제3자 제공</h2><p>입주민의 개인정보를 외부에 제공하지 않습니다. 다만 법령에 따라 수사기관 등이 요청하는 경우는 예외로 합니다.</p>' +
-      '<h2>4. 처리 위탁</h2><table><tr><th>받는 곳</th><th>맡기는 일</th></tr><tr><td>' + T('[시스템 운영 업체]') + '</td><td>이용권 신청 시스템 운영과 유지관리</td></tr><tr><td>' + T('[서버 업체]') + '</td><td>사이트 운영 서버와 데이터 저장</td></tr></table>' +
-      '<h2>5. 안전하게 지키기 위한 조치</h2><ul><li>사이트 접속은 암호화(HTTPS)합니다.</li><li>비밀번호는 되돌릴 수 없는 방식으로 암호화해 저장하므로 관리자도 알 수 없습니다.</li><li>권한이 있는 관리자만 개인정보를 볼 수 있습니다.</li></ul>' +
-      '<h2>6. 입주민의 권리</h2><p>언제든지 자기 정보를 보거나 고칠 수 있습니다(마이페이지 › 내 정보). 회원 탈퇴, 삭제, 처리 정지를 원하시면 아래 담당자에게 연락해 주십시오. 만 14세 미만은 회원가입을 받지 않습니다.</p>' +
+      '<h2>4. 처리 위탁</h2><table><tr><th>받는 곳</th><th>맡기는 일</th></tr><tr><td>' + T('[시스템 운영 업체]') + '</td><td>이용권 신청 시스템 운영과 유지관리</td></tr><tr><td>' + 'Cloudflare, Inc. (미국)</td><td>사이트 운영 서버와 데이터 저장 (해외 서버에 저장될 수 있음)</td></tr></table>' +
+      '<h2>5. 안전하게 지키기 위한 조치</h2><ul><li>사이트 접속은 암호화(HTTPS)합니다.</li><li>비밀번호는 되돌릴 수 없는 방식으로 암호화해 저장하므로 관리자도 알 수 없습니다.</li><li>권한이 있는 관리자만 개인정보를 볼 수 있고, 연락처·생년월일은 일부 가려서 보여 줍니다.</li><li>관리자가 연락처를 보거나 엑셀로 내려받으면 기록을 남겨 1년 보관합니다.</li><li>로그인을 여러 번 틀리면 일정 시간 로그인을 막습니다.</li></ul>' +
+      '<h2>6. 입주민의 권리</h2><p>언제든지 자기 정보를 보거나 고칠 수 있습니다(마이페이지 › 내 정보), 같은 화면에서 탈퇴할 수 있습니다. 신청 내역 삭제나 처리 정지를 원하시면 아래 담당자에게 연락해 주십시오. 만 14세 미만은 회원가입을 받지 않습니다.</p>' +
       '<h2>7. 개인정보 보호책임자</h2><table><tr><th>책임자</th><td>' + T('[이름·직책]') + '</td></tr><tr><th>연락처</th><td>' + (S.phone ? esc(S.phone) : T('[연락처]')) + '</td></tr></table>' +
       '<p>개인정보 침해에 대한 신고·상담은 개인정보침해신고센터(국번 없이 118, privacy.kisa.or.kr), 개인정보분쟁조정위원회(1833-6972, kopico.go.kr)에도 할 수 있습니다.</p>' +
       '<h2>8. 바뀌는 경우</h2><p>이 방침이 바뀌면 사이트에 미리 알립니다. 시행일: ' + T('[운영 시작일]') + '</p></div></div>';
@@ -229,14 +229,14 @@
     shell('');
     el.innerHTML = '<div class="wrap"><form class="form-wrap auth" id="jf" novalidate><div class="page-h" style="padding-top:0;text-align:center"><h1>회원가입</h1><p>' + esc(S.name) + ' 입주민 전용입니다.</p></div>' +
       '<div class="box" style="margin-top:18px"><h2>로그인 정보</h2><div class="f"><label>아이디 <i>*</i></label><input name="id" autocomplete="username" autocapitalize="none" maxlength="20" placeholder="영문 소문자·숫자 4~20자"><small id="idmsg"></small></div>' +
-      '<div class="row2"><div class="f"><label>비밀번호 <i>*</i></label><input name="pw" type="password" autocomplete="new-password" placeholder="6자 이상"></div><div class="f"><label>비밀번호 확인 <i>*</i></label><input name="pw2" type="password" autocomplete="new-password"></div></div></div>' +
+      '<div class="row2"><div class="f"><label>비밀번호 <i>*</i></label><input name="pw" type="password" autocomplete="new-password" placeholder="8자 이상"></div><div class="f"><label>비밀번호 확인 <i>*</i></label><input name="pw2" type="password" autocomplete="new-password"></div></div></div>' +
       '<div class="box"><h2>입주민 정보</h2><div class="f"><label>이름 <i>*</i></label><input name="name" autocomplete="name" maxlength="20"></div>' +
       '<div class="row2"><div class="f"><label>동 <i>*</i></label><input name="dong" inputmode="numeric" placeholder="예: 101" maxlength="6"></div><div class="f"><label>호 <i>*</i></label><input name="ho" inputmode="numeric" placeholder="예: 1203" maxlength="6"></div></div>' +
       '<div class="f"><label>연락처 <i>*</i></label><input name="phone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" maxlength="13"></div>' +
       '<div class="f"><label>생년월일</label><input name="birth" inputmode="numeric" placeholder="예: 19800101" maxlength="8"><small>경로 할인 이용권을 신청하실 분은 적어 주십시오.</small></div></div>' +
       '<div class="box"><h2>약관 동의</h2><label class="agree"><input type="checkbox" name="all"><span><b>전체 동의</b></span></label>' +
       '<label class="agree"><input type="checkbox" name="a1"><span>이용약관에 동의합니다. <b>(필수)</b></span></label>' +
-      '<label class="agree"><input type="checkbox" name="a2"><span>회원 관리와 이용권 신청 확인을 위해 아이디, 이름, 동·호수, 연락처, 생년월일을 수집·이용하는 데 동의합니다. 탈퇴 시 바로 삭제합니다. <a href="privacy.html" target="_blank" style="text-decoration:underline">처리방침 보기</a> <b>(필수)</b></span></label>' +
+      '<label class="agree"><input type="checkbox" name="a2"><span>회원 관리와 이용권 신청 확인을 위해 아이디, 이름, 동·호수, 연락처, 생년월일을 수집·이용하는 데 동의합니다. 회원 정보는 탈퇴하면 바로 삭제합니다. (생년월일은 선택) 동의하지 않으면 가입과 신청을 할 수 없습니다. <a href="privacy.html" target="_blank" style="text-decoration:underline">처리방침 보기</a> <b>(필수)</b></span></label>' +
       '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">가입하기</button></div>' +
       '<p style="text-align:center;color:var(--ink2);font-size:14.5px">이미 회원이신가요? <a href="login.html?next=' + encodeURIComponent(next) + '" style="font-weight:700;text-decoration:underline">로그인</a></p></form></div>';
     var f = $('jf');
@@ -251,7 +251,7 @@
       e.preventDefault();
       var v = function (k) { return f[k].value.trim(); }, err = '';
       if (!/^[a-z0-9_]{4,20}$/.test(v('id').toLowerCase())) err = '아이디는 영문 소문자·숫자 4~20자로 정해 주십시오.';
-      else if (f.pw.value.length < 6) err = '비밀번호는 6자 이상으로 정해 주십시오.';
+      else if (f.pw.value.length < 8) err = '비밀번호는 8자 이상으로 정해 주십시오.';
       else if (f.pw.value !== f.pw2.value) err = '비밀번호 확인이 맞지 않습니다.';
       else if (!v('name')) err = '이름을 적어 주십시오.';
       else if (!v('dong') || !v('ho')) err = '동과 호수를 적어 주십시오.';
@@ -259,7 +259,7 @@
       else if (v('birth') && !/^(19|20)\d{6}$/.test(v('birth'))) err = '생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)';
       else if (!f.a1.checked || !f.a2.checked) err = '필수 약관에 모두 동의해 주십시오.';
       $('err').textContent = err; if (err) return;
-      CP.signup({ id: v('id'), password: f.pw.value, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth') })
+      CP.signup({ agree: true, id: v('id'), password: f.pw.value, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth') })
         .then(function () { location.href = next; }).catch(function (e2) { $('err').textContent = e2.message; });
     };
   };
@@ -280,7 +280,7 @@
         }).join('') : '<div class="empty">아직 신청한 이용권이 없습니다.<br><a class="btn dark sm" href="list.html" style="margin-top:14px">이용권 보러 가기</a></div>';
         $('mp').querySelectorAll('[data-no]').forEach(function (b) {
           b.onclick = function () {
-            if (b.dataset.arm) { CP.requestCancel(b.dataset.no).then(function () { toast('취소 요청을 보냈습니다.'); orders(); }); return; }
+            if (b.dataset.arm) { CP.requestCancel(b.dataset.no).then(function () { toast('취소 요청을 보냈습니다.'); orders(); }).catch(function (e2) { toast(e2.message); }); return; }
             b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 취소 요청'; setTimeout(function () { delete b.dataset.arm; b.textContent = '취소 요청'; }, 3000);
           };
         });
@@ -291,9 +291,16 @@
       $('mp').innerHTML = '<form class="box" id="uf" novalidate><div class="f"><label>아이디</label><input value="' + esc(u.id) + '" disabled style="background:var(--soft)"></div><div class="f"><label>이름</label><input name="name" value="' + esc(u.name) + '" maxlength="20"></div>' +
         '<div class="row2"><div class="f"><label>동</label><input name="dong" value="' + esc(u.dong) + '" maxlength="6"></div><div class="f"><label>호</label><input name="ho" value="' + esc(u.ho) + '" maxlength="6"></div></div>' +
         '<div class="f"><label>연락처</label><input name="phone" value="' + esc(u.phone) + '" maxlength="13"></div><div class="f"><label>생년월일</label><input name="birth" value="' + esc(u.birth || '') + '" maxlength="8"></div>' +
-        '<div class="f"><label>새 비밀번호</label><input name="pw" type="password" autocomplete="new-password" placeholder="바꿀 때만 입력 (6자 이상)"></div>' +
-        '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">내 정보 저장</button></form>';
+        '<div class="f"><label>새 비밀번호</label><input name="pw" type="password" autocomplete="new-password" placeholder="바꿀 때만 입력 (8자 이상)"></div>' +
+        '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">내 정보 저장</button></form>' +
+        '<div class="box wd"><h2>회원 탈퇴</h2><p class="note">탈퇴하면 회원 정보가 바로 삭제되고 되돌릴 수 없습니다. 이미 접수된 이용권 신청 내역은 관리비 정산을 위해 관리자에게 남습니다. 이용 중인 이용권이 있으면 먼저 취소를 요청해 주십시오.</p>' +
+        '<div class="f"><label>비밀번호 확인</label><input id="wdpw" type="password" autocomplete="current-password"></div><p id="wderr" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn full" id="wdbtn" type="button">탈퇴하기</button></div>';
       var f = $('uf'); f.phone.oninput = function () { f.phone.value = fmtPhone(f.phone.value); };
+      $('wdbtn').onclick = function () {
+        var b = this; if (!$('wdpw').value) { $('wderr').textContent = '비밀번호를 입력해 주십시오.'; return; }
+        if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 탈퇴합니다'; setTimeout(function () { delete b.dataset.arm; b.textContent = '탈퇴하기'; }, 4000); return; }
+        CP.withdraw($('wdpw').value).then(function () { location.href = 'index.html'; }).catch(function (e2) { $('wderr').textContent = e2.message; });
+      };
       f.onsubmit = function (e) {
         e.preventDefault(); var v = function (k) { return f[k].value.trim(); };
         if (!v('name') || !v('dong') || !v('ho') || v('phone').replace(/\D/g, '').length < 10) { $('err').textContent = '이름, 동·호수, 연락처를 정확히 적어 주십시오.'; return; }
@@ -305,5 +312,6 @@
     orders();
   };
 
-  document.addEventListener('DOMContentLoaded', function () { var el = document.getElementById('app'), p = document.body.dataset.page; if (P[p]) P[p](el); });
-})();
+  var run = function () { var el = document.getElementById('app'), p = document.body.dataset.page; if (P[p]) P[p](el); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+});

@@ -1,44 +1,48 @@
-/* 관리자 화면 — 신청 내역(엑셀 내려받기), 이용권 관리, 기본 설정 */
-(function () {
+/* 관리자 화면 — 신청 내역(엑셀 내려받기), 회원, 이용권 관리, 기본 설정, 접속 기록
+   로그인·비밀번호 확인은 서버에서 합니다. 목록의 연락처·생년월일은 가려서 받고, '보기'·엑셀 내려받기는 서버에 기록이 남습니다. */
+CP.ready.then(function () {
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var won = function (n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; };
   var C = CP.content(), view = $('view'), tab = 'apps', apps = [], F = { cat: '', st: '', month: '', q: '' };
   var ST = { '신청': 's1', '확정': 's2', '취소요청': 's3', '취소': 's4' };
   function toast(m) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2400); }
-  function save() { return CP.saveContent(C).then(function () { toast('저장했습니다.'); }); }
+  function oops(e) { if (e && e.status === 401) { toast('로그인이 끝났습니다. 다시 로그인해 주세요.'); setTimeout(function () { location.reload(); }, 1200); return; } toast((e && e.message) || '처리하지 못했습니다.'); }
+  function save() { return CP.saveContent(C).then(function () { toast('저장했습니다.'); }).catch(oops); }
+  function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()); }
+  function askReason() { var r = window.prompt('개인정보가 담긴 파일입니다. 내려받는 이유를 적어 주세요.\n(예: 12월 이용권 확정 안내 문자 발송)\n\n받은 파일은 일이 끝나면 바로 지워 주세요.', ''); return r && r.trim() ? r.trim() : null; }
+  function revealBtn(kind, key) { return ' <button class="rv" data-rk="' + kind + '" data-rv="' + esc(key) + '">보기</button>'; }
+  function bindReveal(root) { root.querySelectorAll('[data-rv]').forEach(function (b) { b.onclick = function () { CP.reveal(b.dataset.rk, b.dataset.rv).then(function (r) { var tr = b.closest('tr'); tr.querySelector('.ph').textContent = r.phone; tr.querySelector('.bd').textContent = r.birth || ''; b.remove(); }).catch(oops); }; }); }
 
   /* ---------- 로그인 ---------- */
   function gate() {
-    var ok = false; try { ok = sessionStorage.getItem('cp_admin') === '1'; } catch (e) {}
-    if (ok) return start();
+    CP.adminCheck().then(function (ok) { if (ok) return start(); showLogin(); });
+  }
+  function showLogin() {
     $('login').hidden = false;
     $('lf').onsubmit = function (e) {
       e.preventDefault();
-      CP.login($('pw').value).then(function (r) {
-        if (!r) { $('lerr').textContent = '비밀번호가 맞지 않습니다.'; return; }
-        try { sessionStorage.setItem('cp_admin', '1'); } catch (e2) {} $('login').hidden = true; start();
-      });
+      CP.login($('pw').value).then(function () { $('pw').value = ''; $('login').hidden = true; start(); }).catch(function (e2) { $('lerr').textContent = e2.message; });
     };
   }
   function start() {
     $('adm').hidden = false; $('a-name').textContent = C.site.name + ' 관리자';
     $('tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.dataset.t); };
-    $('logout').onclick = function () { try { sessionStorage.removeItem('cp_admin'); } catch (e) {} location.reload(); };
+    $('logout').onclick = function () { CP.logout().then(function () { location.reload(); }, function () { location.reload(); }); };
     go('apps');
   }
-  function go(t) { tab = t; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); ({ apps: drawApps, users: drawUsers, items: drawItems, site: drawSite })[t](); }
+  function go(t) { tab = t; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); ({ apps: drawApps, users: drawUsers, items: drawItems, site: drawSite, logs: drawLogs })[t](); }
 
   /* ---------- 신청 내역 ---------- */
   function filtered() {
     var k = F.q.trim().replace(/-/g, '');
     return apps.filter(function (a) {
       return (!F.cat || a.cat === F.cat) && (!F.st || a.status === F.st) && (!F.month || String(a.createdAt).slice(0, 7) === F.month) &&
-        (!k || [a.name, a.userId || '', a.phone, a.dong + '동', a.ho + '호', a.dong + '-' + a.ho, a.no, a.itemName].join(' ').replace(/-/g, '').indexOf(k) >= 0);
+        (!k || [a.name, a.userId || '', a.phone4 || '', a.dong + '동', a.ho + '호', a.dong + '-' + a.ho, a.no, a.itemName].join(' ').replace(/-/g, '').indexOf(k) >= 0);
     });
   }
   function drawApps() {
-    CP.apps().then(function (l) {
+    CP.apps().catch(function (e) { oops(e); return []; }).then(function (l) {
       apps = l;
       var months = []; l.forEach(function (a) { var m = String(a.createdAt).slice(0, 7); if (months.indexOf(m) < 0) months.push(m); });
       var cnt = function (s) { return l.filter(function (a) { return a.status === s; }).length; };
@@ -46,7 +50,7 @@
         '<div class="bar"><select id="f-cat"><option value="">전체 시설</option>' + C.cats.map(function (c) { return '<option value="' + c.id + '">' + esc(c.short) + '</option>'; }).join('') + '</select>' +
         '<select id="f-st"><option value="">전체 상태</option>' + CP.STATUS.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select>' +
         '<select id="f-month"><option value="">전체 기간</option>' + months.map(function (m) { return '<option value="' + m + '">' + m.replace('-', '년 ') + '월 신청</option>'; }).join('') + '</select>' +
-        '<input id="f-q" placeholder="이름·연락처·동호수 검색"><button class="btn dark sm" id="xls" style="margin-left:auto;height:40px">⬇ 엑셀 내려받기</button></div><div id="tbl"></div>';
+        '<input id="f-q" placeholder="이름·연락처 뒷자리·동호수 검색"><button class="btn dark sm" id="xls" style="margin-left:auto;height:40px">⬇ 엑셀 내려받기</button></div><div id="tbl"></div>';
       ['cat', 'st', 'month'].forEach(function (k) { $('f-' + k).value = F[k]; $('f-' + k).onchange = function () { F[k] = this.value; table(); }; });
       $('f-q').value = F.q; $('f-q').oninput = function () { F.q = this.value; table(); };
       $('xls').onclick = excel; table();
@@ -56,19 +60,22 @@
     var l = filtered();
     $('tbl').innerHTML = l.length ? '<p class="cnt">조회 ' + l.length + '건 · 합계 <b class="num">' + won(l.filter(function (a) { return a.status !== '취소'; }).reduce(function (s, a) { return s + (a.amount || 0); }, 0)) + '</b> (취소 제외)</p><div class="tw"><table><thead><tr><th>신청일시</th><th>신청번호</th><th>이용권</th><th>회원 아이디</th><th>이용자</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>금액</th><th>상태</th><th>남긴 말</th><th></th></tr></thead><tbody>' +
       l.map(function (a) {
-        return '<tr><td class="num">' + esc(a.createdAt) + '</td><td class="num">' + esc(a.no) + '</td><td>' + esc(a.itemName) + (a.qty > 1 ? ' ×' + a.qty : '') + '</td><td>' + esc(a.userId || '') + '</td><td><b>' + esc(a.name) + '</b></td><td class="num">' + esc(a.dong) + '동 ' + esc(a.ho) + '호</td><td class="num">' + esc(a.phone) + '</td><td class="num">' + esc(a.birth || '') + '</td><td class="num">' + won(a.amount) + '</td>' +
+        return '<tr><td class="num">' + esc(a.createdAt) + '</td><td class="num">' + esc(a.no) + '</td><td>' + esc(a.itemName) + (a.qty > 1 ? ' ×' + a.qty : '') + '</td><td>' + esc(a.userId || '') + '</td><td><b>' + esc(a.name) + '</b></td><td class="num">' + esc(a.dong) + '동 ' + esc(a.ho) + '호</td><td class="num"><span class="ph">' + esc(a.phone) + '</span>' + revealBtn('app', a.no) + '</td><td class="num bd">' + esc(a.birth || '') + '</td><td class="num">' + won(a.amount) + '</td>' +
           '<td><select class="stsel ' + ST[a.status] + '" data-no="' + esc(a.no) + '">' + CP.STATUS.map(function (s) { return '<option' + (s === a.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td><td class="memo">' + esc(a.memo || '') + '</td><td><button class="del" data-del="' + esc(a.no) + '">삭제</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">조건에 맞는 신청 내역이 없습니다.</div>';
-    $('tbl').querySelectorAll('.stsel').forEach(function (s) { s.onchange = function () { CP.setStatus(s.dataset.no, s.value).then(function () { toast('상태를 "' + s.value + '"(으)로 바꿨습니다.'); drawApps(); }); }; });
+    bindReveal($('tbl'));
+    $('tbl').querySelectorAll('.stsel').forEach(function (s) { s.onchange = function () { CP.setStatus(s.dataset.no, s.value).then(function () { toast('상태를 "' + s.value + '"(으)로 바꿨습니다.'); drawApps(); }).catch(oops); }; });
     $('tbl').querySelectorAll('[data-del]').forEach(function (b) {
-      b.onclick = function () { if (b.dataset.arm) { CP.remove(b.dataset.del).then(drawApps); return; } b.dataset.arm = '1'; b.textContent = '한 번 더'; setTimeout(function () { delete b.dataset.arm; b.textContent = '삭제'; }, 3000); };
+      b.onclick = function () { if (b.dataset.arm) { CP.remove(b.dataset.del).then(drawApps).catch(oops); return; } b.dataset.arm = '1'; b.textContent = '한 번 더'; setTimeout(function () { delete b.dataset.arm; b.textContent = '삭제'; }, 3000); };
     });
   }
   /* 지금 화면에 걸린 조건 그대로 .xlsx 로 내려받기 */
   function excel() {
-    var l = filtered();
-    if (!l.length) return toast('내려받을 신청 내역이 없습니다.');
+    var keys = filtered().map(function (a) { return a.no; });
+    if (!keys.length) return toast('내려받을 신청 내역이 없습니다.');
     if (!window.XLSX) return toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+    var why = askReason(); if (!why) return;
+    CP.exportRows('apps', keys, why).then(function (l) {
     var head = ['신청번호', '신청일시', '시설', '이용권', '이용기간', '수량', '금액', '이용자', '동', '호', '연락처', '생년월일', '상태', '남긴 말', '회원 아이디'];
     var rows = l.map(function (a) { return [a.no, a.createdAt, a.catName || '', a.itemName, a.period || '', a.qty || 1, a.amount || 0, a.name, a.dong, a.ho, a.phone, a.birth || '', a.status, a.memo || '', a.userId || '']; });
     var ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
@@ -78,29 +85,34 @@
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '신청 내역');
     var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
     XLSX.writeFile(wb, '이용권_신청내역_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '.xlsx');
-    toast(l.length + '건을 엑셀로 내려받았습니다.');
+    toast(l.length + '건을 엑셀로 내려받았습니다. 일이 끝나면 파일을 지워 주세요.');
+    }).catch(oops);
   }
 
   /* ---------- 회원 ---------- */
   function drawUsers() {
-    Promise.all([CP.users(), CP.apps()]).then(function (r) {
-      var us = r[0], ap = r[1], n = function (id) { return ap.filter(function (a) { return a.userId === id && a.status !== '취소'; }).length; }, kw = '';
-      view.innerHTML = '<div class="bar"><b>회원 ' + us.length + '명</b><input id="u-q" placeholder="이름·아이디·연락처·동호수 검색"><button class="btn dark sm" id="uxls" style="margin-left:auto;height:40px">⬇ 회원 엑셀 내려받기</button></div><div id="utbl"></div>';
-      var list = function () { var k = kw.trim().replace(/-/g, ''); return us.filter(function (u) { return !k || [u.id, u.name, u.phone, u.dong + '동', u.ho + '호', u.dong + '-' + u.ho].join(' ').replace(/-/g, '').indexOf(k) >= 0; }); };
+    CP.users().catch(function (e) { oops(e); return []; }).then(function (us) {
+      var n = function (id) { var u = us.filter(function (x) { return x.id === id; })[0]; return u ? u.apps : 0; }, kw = '';
+      view.innerHTML = '<div class="bar"><b>회원 ' + us.length + '명</b><input id="u-q" placeholder="이름·아이디·연락처 뒷자리·동호수 검색"><button class="btn dark sm" id="uxls" style="margin-left:auto;height:40px">⬇ 회원 엑셀 내려받기</button></div><div id="utbl"></div>';
+      var list = function () { var k = kw.trim().replace(/-/g, ''); return us.filter(function (u) { return !k || [u.id, u.name, u.phone4 || '', u.dong + '동', u.ho + '호', u.dong + '-' + u.ho].join(' ').replace(/-/g, '').indexOf(k) >= 0; }); };
       function tbl() {
         var l = list();
-        $('utbl').innerHTML = l.length ? '<div class="tw"><table><thead><tr><th>가입일시</th><th>아이디</th><th>이름</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>신청 수</th><th></th></tr></thead><tbody>' + l.map(function (u) {
-          return '<tr><td class="num">' + esc(u.joinedAt) + '</td><td>' + esc(u.id) + '</td><td><b>' + esc(u.name) + '</b></td><td class="num">' + esc(u.dong) + '동 ' + esc(u.ho) + '호</td><td class="num">' + esc(u.phone) + '</td><td class="num">' + esc(u.birth || '') + '</td><td class="num">' + n(u.id) + '건</td><td><button class="del" data-du="' + esc(u.id) + '">삭제</button></td></tr>';
+        $('utbl').innerHTML = l.length ? '<div class="tw"><table><thead><tr><th>가입일시</th><th>아이디</th><th>이름</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>신청 수</th><th>마지막 로그인</th><th></th></tr></thead><tbody>' + l.map(function (u) {
+          return '<tr><td class="num">' + esc(u.joinedAt) + '</td><td>' + esc(u.id) + '</td><td><b>' + esc(u.name) + '</b></td><td class="num">' + esc(u.dong) + '동 ' + esc(u.ho) + '호</td><td class="num"><span class="ph">' + esc(u.phone) + '</span>' + revealBtn('user', u.id) + '</td><td class="num bd">' + esc(u.birth || '') + '</td><td class="num">' + n(u.id) + '건</td><td class="num">' + esc(u.lastLogin || '') + '</td><td><button class="del" data-du="' + esc(u.id) + '">삭제</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty">' + (us.length ? '검색 결과가 없습니다.' : '아직 가입한 회원이 없습니다.') + '</div>';
-        $('utbl').querySelectorAll('[data-du]').forEach(function (b) { b.onclick = function () { if (b.dataset.arm) { CP.removeUser(b.dataset.du).then(drawUsers); return; } b.dataset.arm = '1'; b.textContent = '한 번 더'; setTimeout(function () { delete b.dataset.arm; b.textContent = '삭제'; }, 3000); }; });
+        $('utbl').querySelectorAll('[data-du]').forEach(function (b) { b.onclick = function () { if (b.dataset.arm) { CP.removeUser(b.dataset.du).then(drawUsers).catch(oops); return; } b.dataset.arm = '1'; b.textContent = '한 번 더'; setTimeout(function () { delete b.dataset.arm; b.textContent = '삭제'; }, 3000); }; });
+        bindReveal($('utbl'));
       }
       $('u-q').oninput = function () { kw = this.value; tbl(); };
       $('uxls').onclick = function () {
-        var l = list(); if (!l.length) return toast('내려받을 회원이 없습니다.'); if (!window.XLSX) return toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+        var ks = list().map(function (u) { return u.id; }); if (!ks.length) return toast('내려받을 회원이 없습니다.'); if (!window.XLSX) return toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+        var why = askReason(); if (!why) return;
+        CP.exportRows('users', ks, why).then(function (l) {
         var ws = XLSX.utils.aoa_to_sheet([['아이디', '이름', '동', '호', '연락처', '생년월일', '가입일시', '신청 수']].concat(l.map(function (u) { return [u.id, u.name, u.dong, u.ho, u.phone, u.birth || '', u.joinedAt, n(u.id)]; })));
         ws['!cols'] = [14, 10, 7, 7, 15, 11, 17, 8].map(function (w) { return { wch: w }; });
         var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '회원'); var d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
-        XLSX.writeFile(wb, '회원목록_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '.xlsx'); toast(l.length + '명을 엑셀로 내려받았습니다.');
+        XLSX.writeFile(wb, '회원목록_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '.xlsx'); toast(l.length + '명을 엑셀로 내려받았습니다. 일이 끝나면 파일을 지워 주세요.');
+        }).catch(oops);
       };
       tbl();
     });
@@ -138,15 +150,29 @@
     view.innerHTML = '<div class="it"><div class="g"><label class="w2">단지·시설 이름<input id="s-name" value="' + esc(s.name) + '"></label><label class="w2">한 줄 소개<input id="s-tagline" value="' + esc(s.tagline) + '"></label>' +
       '<label class="w2">문의 전화<input id="s-phone" value="' + esc(s.phone) + '"></label><label class="w2">신청 시작 안내<input id="s-openNote" value="' + esc(s.openNote) + '"></label>' +
       '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
-      '<div class="it"><div class="g"><label class="w2">관리자 비밀번호 바꾸기<input id="npw" type="password" placeholder="새 비밀번호 (4자 이상)"></label></div></div>' +
+      '<div class="it"><div class="g"><label class="w4">관리자 비밀번호 바꾸기<small>영문과 숫자를 섞어 10자 이상. 바꾸면 다른 기기에 열려 있던 관리자 로그인은 모두 끊깁니다.</small></label><label class="w2">지금 비밀번호<input id="cpw" type="password" autocomplete="current-password"></label><label class="w2">새 비밀번호<input id="npw" type="password" autocomplete="new-password"></label>' +
+      '<div class="w4"><button class="btn sm" id="pwsave" type="button">비밀번호 바꾸기</button></div></div></div>' +
       '<div class="savebar"><button class="btn dark" id="ssave">설정 저장</button></div>';
     $('ssave').onclick = function () {
       ['name', 'tagline', 'phone', 'openNote', 'bizInfo'].forEach(function (k) { s[k] = $('s-' + k).value.trim(); });
       ['notice', 'refund'].forEach(function (k) { C[k] = $('s-' + k).value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean); });
-      var npw = $('npw').value;
-      if (npw && npw.length < 4) return toast('비밀번호는 4자 이상으로 정해 주세요.');
-      (npw ? CP.setPassword(npw) : Promise.resolve()).then(save).then(function () { $('a-name').textContent = s.name + ' 관리자'; $('npw').value = ''; });
+      save().then(function () { $('a-name').textContent = s.name + ' 관리자'; });
+    };
+    $('pwsave').onclick = function () {
+      var c = $('cpw').value, n = $('npw').value;
+      if (!c || !n) return toast('지금 비밀번호와 새 비밀번호를 모두 적어 주세요.');
+      if (n.length < 10 || !/[A-Za-z]/.test(n) || !/\d/.test(n)) return toast('새 비밀번호는 영문과 숫자를 섞어 10자 이상으로 정해 주세요.');
+      CP.setPassword(c, n).then(function () { $('cpw').value = $('npw').value = ''; toast('관리자 비밀번호를 바꿨습니다.'); }).catch(oops);
     };
   }
+
+  /* ---------- 접속 기록: 로그인, 연락처 보기, 엑셀 내려받기, 상태 변경, 삭제 ---------- */
+  function drawLogs() {
+    CP.logs().then(function (l) {
+      view.innerHTML = '<div class="bar"><b>관리자 접속 기록</b><span class="cnt" style="margin:0">최근 500건 · 1년 보관 뒤 자동 삭제</span></div>' +
+        (l.length ? '<div class="tw"><table><thead><tr><th>시각</th><th>한 일</th><th>내용</th><th>접속 IP</th></tr></thead><tbody>' + l.map(function (x) { return '<tr><td class="num">' + esc(x.at) + '</td><td><b>' + esc(x.action) + '</b></td><td class="memo">' + esc(x.detail) + '</td><td class="num">' + esc(x.ip) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">기록이 없습니다.</div>');
+    }).catch(oops);
+  
+  }
   gate();
-})();
+});

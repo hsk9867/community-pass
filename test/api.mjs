@@ -1,0 +1,27 @@
+const B = 'http://localhost:8799'; let bad = 0;
+const jar = () => { let c = {}; return async (m, p, b, h = {}) => { const r = await fetch(B + '/api/' + p, { method: m, headers: { ...(b ? { 'content-type': 'application/json' } : {}), cookie: Object.entries(c).map(([k, v]) => k + '=' + v).join('; '), ...h }, body: b ? JSON.stringify(b) : undefined }); const s = r.headers.get('set-cookie'); if (s) { const [k, v] = s.split(';')[0].split('='); c[k] = v; } return { s: r.status, j: await r.json() }; }; };
+const ok = (n, c, x) => { console.log(c ? '통과' : '실패', n, c ? '' : JSON.stringify(x)); if (!c) bad++; };
+const a = jar(), b = jar(), ad = jar(), p = { name: '김시험', dong: '101', ho: '1203', phone: '010-1111-2222', birth: '', agree: true };
+let r = await a('POST', 'signup', { ...p, id: 'usera', password: 'pass12345' }); ok('가입', r.s === 200, r);
+r = await b('POST', 'signup', { ...p, name: '박시험', phone: '010-3333-4444', id: 'userb', password: 'pass12345' }); ok('두 번째 가입', r.s === 200, r);
+r = await a('POST', 'apply', { ...p, itemId: 'gym-family', qty: 1, agreeTerms: false }); ok('약관 미동의 거절', r.s === 400, r);
+r = await a('POST', 'apply', { ...p, itemId: 'gym-family', qty: 9, price: 1, amount: 1, agreeTerms: true }); ok('신청, 금액은 서버 값', r.j.amount === 30000 && r.j.qty === 1, r); const no = r.j.no;
+r = await a('POST', 'apply', { ...p, itemId: 'gym-family', agreeTerms: true }); ok('중복 신청 거절', r.s === 400, r);
+r = await a('POST', 'apply', { ...p, itemId: 'golf-senior-2612', agreeTerms: true }); ok('마감 이용권 거절', r.s === 400, r);
+r = await b('GET', 'my-apps'); ok('남의 신청 안 보임', r.j.length === 0, r);
+await b('POST', 'cancel', { no }); r = await a('GET', 'my-apps'); ok('남의 신청 취소 불가', r.j[0].status === '신청', r);
+for (const [m, q] of [['GET', 'admin/apps'], ['GET', 'admin/users'], ['GET', 'admin/logs'], ['POST', 'admin/reveal'], ['POST', 'admin/export'], ['POST', 'admin/status'], ['POST', 'admin/remove'], ['POST', 'admin/remove-user'], ['POST', 'admin/content'], ['POST', 'admin/password']]) { r = await a(m, q, m === 'POST' ? {} : undefined); ok('회원의 관리자 접근 막힘 ' + q, r.s === 401, r); }
+r = await ad('POST', 'admin/login', { password: '0000' }); ok('0000 거절', r.s === 401, r);
+r = await ad('POST', 'admin/login', { password: 'local-test-1234' }); ok('관리자 로그인', r.s === 200, r);
+r = await ad('GET', 'admin/apps'); ok('목록에 신청이 보이고 연락처 가림', r.j.length === 1 && r.j[0].phone === '010-****-2222', r);
+r = await ad('POST', 'admin/reveal', { kind: 'app', key: no }); ok('연락처 보기', r.j.phone === '010-1111-2222', r);
+r = await ad('POST', 'admin/status', { no, status: '확정' }); r = await a('GET', 'my-apps'); ok('확정이 회원에게 보임', r.j[0].status === '확정', r);
+r = await ad('POST', 'admin/export', { kind: 'apps', keys: [no], reason: '시험' }); ok('엑셀 자료', r.j.length === 1, r);
+r = await ad('POST', 'admin/status', { no, status: '확정' }, { origin: 'https://evil.example' }); ok('다른 사이트 요청 거절', r.s === 403, r);
+r = await a('POST', 'withdraw', { password: 'pass12345' }); ok('탈퇴', r.s === 200, r);
+const c = jar(); r = await c('POST', 'signup', { ...p, name: '다른이', phone: '010-9999-8888', id: 'usera', password: 'pass12345' }); r = await c('GET', 'my-apps'); ok('같은 아이디 재가입자에게 이전 신청 안 보임', r.j.length === 0, r);
+r = await ad('GET', 'admin/apps'); ok('탈퇴 뒤에도 관리자에게 신청 남음', r.j.length === 1, r);
+r = await ad('GET', 'admin/logs'); ok('접속 기록', r.j.length >= 5, r);
+r = await ad('POST', 'admin/password', { current: 'local-test-1234', next: 'newpass-5678' }); ok('비밀번호 변경', r.s === 200, r);
+const x = jar(); for (let i = 0; i < 5; i++) r = await x('POST', 'signin', { id: 'userb', password: 'wrong' }); r = await x('POST', 'signin', { id: 'userb', password: 'pass12345' }); ok('5번 틀리면 잠김', r.s === 429, r);
+console.log(bad ? bad + '개 실패' : '모두 통과'); process.exit(bad ? 1 : 0);
