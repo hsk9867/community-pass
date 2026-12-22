@@ -39,7 +39,9 @@
     { "pattern": "25.js-homesquare.kr", "custom_domain": true },
     { "pattern": "26.js-homesquare.kr", "custom_domain": true },
     { "pattern": "27.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "28.js-homesquare.kr", "custom_domain": true }
+    { "pattern": "28.js-homesquare.kr", "custom_domain": true },
+    // 본사 통합관리자가 정하는 단지 주소(아무 앞글자)를 받는 경로. DNS 에 * 레코드(프록시)가 있어야 열린다
+    { "pattern": "*.js-homesquare.kr/*", "zone_name": "js-homesquare.kr" }
   ],
   "assets": { "directory": "./", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": true },
   "d1_databases": [

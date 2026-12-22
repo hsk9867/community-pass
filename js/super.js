@@ -53,7 +53,7 @@
         return '<tr><td>' + s.n + '</td><td><b>' + esc(s.name) + '</b></td><td>' + s.hosts.map(function (h) { return '<a class="lnk" href="https://' + esc(h) + '/" target="_blank" rel="noopener">' + esc(h) + '</a>'; }).join(' ') + '</td>'
           + '<td class="r">' + s.users + '</td><td class="r">' + s.apps['신청'] + '</td><td class="r">' + s.apps['확정'] + '</td><td class="r">' + s.apps['취소요청'] + '</td><td class="r">' + won(s.apps.amount) + '</td>'
           + '<td>' + (s.hasPw ? '<span class="okpw">정해짐</span>' : '<span class="nopw">아직 없음</span>') + '</td>'
-          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button></td></tr>';
+          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-sub="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">주소 바꾸기</button><button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function logs(L) {
@@ -61,7 +61,12 @@
       + (L.length ? L.map(function (x) { return '<tr><td>' + esc(x.at) + '</td><td>' + esc(x.action) + '</td><td class="memo">' + esc(x.detail) + '</td><td>' + esc(x.ip) + '</td></tr>'; }).join('') : '<tr><td colspan="4">기록이 없습니다.</td></tr>') + '</tbody></table></div>';
   }
   view.addEventListener('click', function (ev) {
-    var e = ev.target.closest('[data-enter]'), p = ev.target.closest('[data-pw]');
+    var e = ev.target.closest('[data-enter]'), p = ev.target.closest('[data-pw]'), u = ev.target.closest('[data-sub]');
+    if (u) {
+      var sub = prompt(u.dataset.name + ' 단지 주소의 앞부분을 적어 주세요.\n예) hanbit 라고 적으면 hanbit.js-homesquare.kr\n(영문 소문자·숫자·붙임표 2~30자. 비워 두면 정한 주소를 없앱니다. 번호 주소는 계속 열려 있습니다.)', u.dataset.cur);
+      if (sub === null) return;
+      api('POST', 'subdomain', { site: u.dataset.sub, sub: sub }).then(function (r) { toast(r.host ? '주소를 ' + r.host + ' 로 정했습니다.' : '정한 주소를 없앴습니다.'); draw(); }, fail);
+    }
     if (e) { var w = window.open('', '_blank'); api('POST', 'enter', { site: e.dataset.enter }).then(function (r) { if (w) w.location = r.url; else location.href = r.url; }, function (x) { if (w) w.close(); fail(x); }); }
     if (p) {
       var next = prompt(p.dataset.name + ' 관리자가 쓸 새 비밀번호 (영문과 숫자를 섞어 10자 이상)'); if (!next) return;

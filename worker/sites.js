@@ -17,6 +17,28 @@ export function siteOf(hostname) {
   return SITES.find((s) => s.hosts.includes(hostname)) || (m && SITES[+m[1] - 1]) || SITES[0];
 }
 
+/* 본사 통합관리자가 정한 단지 주소 (2026-12-22). cps_settings 의 site='hq', k='sub:s5', v='앞글자' 로 둔다.
+   번호 주소(N.js-homesquare.kr)는 늘 열려 있고, 여기 정한 주소가 하나 더 열린다. 30초 동안 기억해 둔다. */
+export const RESERVED = ['www', 'pass', 'api', 'admin', 'super', 'hq', 'mail', 'ftp', 'ns1', 'ns2', 'm', 'dev', 'test', 'staging', 'app', 'cdn', 'static'];
+export const PASS_THROUGH = ['www'];             // 다른 사이트가 쓰는 주소: 그대로 넘긴다
+let subCache = { at: 0, map: {} };
+export const forgetSubs = () => { subCache.at = 0; };
+export async function subs(raw) {                // { s5: 'hanbit', ... }
+  if (Date.now() - subCache.at < 30000) return subCache.map;
+  const r = await raw.prepare("SELECT k, v FROM cps_settings WHERE site='hq' AND k LIKE 'sub:%'").all();
+  const map = {}; (r.results || []).forEach((x) => { if (x.v) map[x.k.slice(4)] = x.v; });
+  subCache = { at: Date.now(), map }; return map;
+}
+/* 접속한 주소 → 단지. 우리 도메인인데 어느 단지도 아니면 null (없는 주소) */
+export async function resolveSite(raw, hostname) {
+  if (!hostname.endsWith('.' + BASE)) return siteOf(hostname);          // workers.dev, 시험용 주소
+  const label = hostname.slice(0, -BASE.length - 1);
+  const fixed = SITES.find((s) => s.hosts.includes(hostname)); if (fixed) return fixed;
+  const map = await subs(raw);
+  const key = Object.keys(map).find((k) => map[k] === label);
+  return SITES.find((s) => s.key === key) || null;
+}
+
 /* 한 단지의 자료만 보이게 감싼 DB. 표 이름 cp_ → cps_, 모든 질의에 site 조건을 붙인다. */
 export function scope(sql, key) {
   if (!/^[a-z0-9]+$/.test(key)) throw new Error('bad site');

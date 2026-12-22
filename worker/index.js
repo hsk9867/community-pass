@@ -3,7 +3,7 @@
    - 관리자 비밀번호 확인·잠금·접속 기록도 모두 서버에서 합니다.
    - 관리자 목록에는 연락처·생년월일을 일부 가려서 보내고, '보기'·엑셀 내려받기는 기록을 남깁니다. */
 import '../js/data.js';
-import { SITES, FIRST, siteOf, siteDb } from './sites.js';
+import { SITES, FIRST, BASE, RESERVED, PASS_THROUGH, resolveSite, subs, forgetSubs, siteDb } from './sites.js';
 const D = globalThis.CP_DEFAULTS;
 
 const DAY = 86400000;
@@ -270,7 +270,19 @@ async function adminRemoveUser(env, req, b) {
   return json({ ok: true });
 }
 async function adminContent(env, req, b) {
-  const c = b.content || {}, s = JSON.stringify({ site: c.site, items: c.items, notice: c.notice, refund: c.refund, faqs: c.faqs });
+  const c = b.content || {};
+  let quick;   // 첫 화면 바로가기 버튼: 정해진 곳이나 https 주소만 받는다
+  if (Array.isArray(c.quick)) {
+    if (c.quick.length > 12) bad('바로가기 버튼은 12개까지 둘 수 있습니다.');
+    quick = c.quick.map((k) => {
+      const label = str(k && k.label, 12), to = str(k && k.to, 40), art = str(k && k.art, 10), url = str(k && k.url, 300);
+      if (!label) bad('이름이 비어 있는 바로가기 버튼이 있습니다.');
+      if (!(['list', 'mypage', 'guide', 'faq', 'url'].includes(to) || D.cats.some((x) => 'cat:' + x.id === to))) bad('바로가기 버튼이 가는 곳이 올바르지 않습니다.');
+      if (to === 'url' && !/^https:\/\/[^\s"'<>]+$/.test(url)) bad('바로가기 버튼의 주소는 https:// 로 시작해야 합니다.');
+      return { label, to, art: ['gym', 'study', 'golf', 'locker', 'list', 'sky'].includes(art) ? art : 'sky', ...(to === 'url' ? { url } : {}) };
+    });
+  }
+  const s = JSON.stringify({ site: c.site, items: c.items, notice: c.notice, refund: c.refund, faqs: c.faqs, quick });
   if (s.length > 200000) bad('내용이 너무 깁니다.');
   if (!Array.isArray(c.items)) bad('이용권 목록이 비어 있습니다.');
   await putSetting(env, 'content', s);
@@ -337,11 +349,12 @@ async function superSites(h) {
     all("SELECT site FROM cps_settings WHERE k='admin_pw'"),
     all("SELECT site, v FROM cps_settings WHERE k='content'"),
   ]);
+  forgetSubs(); const S = await subs(R);
   const U = {}, A = {}, P = new Set(pws.map((x) => x.site)), N = {};
   users.forEach((x) => (U[x.site] = x.n));
   apps.forEach((x) => { const a = (A[x.site] ??= { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }); a[x.status] = x.n; if (x.status !== '취소') a.amount += x.amt || 0; });
   saved.forEach((x) => { try { const n = JSON.parse(x.v).site?.name; if (n) N[x.site] = String(n).slice(0, 60); } catch { /* 깨진 설정은 건너뜀 */ } });
-  return json(SITES.map((s) => ({ key: s.key, n: s.n, name: N[s.key] || s.name, hosts: s.hosts, users: U[s.key] || 0, apps: A[s.key] || { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }, hasPw: P.has(s.key) })));
+  return json(SITES.map((s) => ({ key: s.key, n: s.n, name: N[s.key] || s.name, sub: S[s.key] || '', hosts: [...(S[s.key] ? [S[s.key] + '.' + BASE] : []), ...s.hosts], users: U[s.key] || 0, apps: A[s.key] || { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }, hasPw: P.has(s.key) })));
 }
 const siteByKey = (k) => SITES.find((s) => s.key === k) || bad('없는 단지입니다.', 404);
 const siteEnv = (h, s) => ({ ...h, site: s.key, DB: siteDb(h.RAW, s.key) });
@@ -351,6 +364,22 @@ async function superEnter(h, req, b) {
   const tok = await newSession(e, 'ticket', 'super', 60000);
   await log(h, req, '단지 관리자 들어가기', s.name);
   return json({ url: 'https://' + s.hosts[0] + '/api/sso?t=' + tok });
+}
+/* 단지 주소(앞글자) 정하기. 비워 보내면 정한 주소를 없앤다. 번호 주소는 그대로 남는다. */
+async function superSub(h, req, b) {
+  const s = siteByKey(b.site), v = String(b.sub || '').trim().toLowerCase();
+  if (v) {
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/.test(v) || v.length < 2) bad('주소는 영문 소문자·숫자·붙임표(-)로 2~30자, 처음과 끝은 글자나 숫자여야 합니다.');
+    if (/^\d+$/.test(v)) bad('숫자만으로 된 주소는 단지 번호 주소로 쓰고 있어 정할 수 없습니다.');
+    if (RESERVED.includes(v)) bad('이 주소는 다른 곳에서 쓰고 있어 정할 수 없습니다.');
+    forgetSubs(); const map = await subs(h.RAW);
+    const other = Object.keys(map).find((k) => map[k] === v && k !== s.key);
+    if (other) bad('이미 ' + siteByKey(other).name + ' 단지가 쓰는 주소입니다.', 409);
+  }
+  await putSetting(h, 'sub:' + s.key, v);
+  forgetSubs();
+  await log(h, req, '단지 주소 바꿈', s.name + ' → ' + (v ? v + '.' + BASE : '(정한 주소 없앰)'));
+  return json({ ok: true, host: v ? v + '.' + BASE : '' });
 }
 async function superAdminPw(h, req, b) {
   const s = siteByKey(b.site), e = siteEnv(h, s), n = String(b.next || '');
@@ -387,6 +416,7 @@ const SUPER = {
   'GET /api/super/sites': superSites,
   'POST /api/super/enter': superEnter,
   'POST /api/super/admin-password': superAdminPw,
+  'POST /api/super/subdomain': superSub,
   'POST /api/super/password': superPassword,
   'GET /api/super/logs': async (h) => adminLogs(h),
 };
@@ -445,7 +475,11 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.protocol === 'http:' && url.hostname.endsWith('js-homesquare.kr')) { url.protocol = 'https:'; return Response.redirect(url.href, 301); }
-    const site = siteOf(url.hostname), raw = env.DB;
+    const raw = env.DB, site = await resolveSite(raw, url.hostname);
+    if (!site) {   // 우리 도메인이지만 어느 단지 주소도 아님
+      if (PASS_THROUGH.includes(url.hostname.slice(0, -BASE.length - 1))) return fetch(req);
+      return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>없는 주소</title><body style="font-family:sans-serif;text-align:center;padding:18vh 20px;color:#333"><h1 style="font-size:20px">없는 주소입니다</h1><p style="color:#777">주소가 바뀌었을 수 있습니다. 관리사무소에 새 주소를 문의해 주세요.</p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     if (!url.pathname.startsWith('/api/')) return page(env, req, url, site);
     env = { ...env, RAW: raw, DB: siteDb(raw, site.key), site: site.key };   // 이 아래로는 이 단지 자료만 보인다
     try {

@@ -150,10 +150,38 @@ CP.ready.then(function () {
     view.innerHTML = '<div class="it"><div class="g"><label class="w2">단지·시설 이름<input id="s-name" value="' + esc(s.name) + '"></label><label class="w2">한 줄 소개<input id="s-tagline" value="' + esc(s.tagline) + '"></label>' +
       '<label class="w2">문의 전화<input id="s-phone" value="' + esc(s.phone) + '"></label><label class="w2">신청 시작 안내<input id="s-openNote" value="' + esc(s.openNote) + '"></label>' +
       '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
+      '<div class="it" id="qbox"></div>' +
       '<div class="it"><div class="g"><label class="w4">관리자 비밀번호 바꾸기<small>영문과 숫자를 섞어 10자 이상. 바꾸면 다른 기기에 열려 있던 관리자 로그인은 모두 끊깁니다.</small></label><label class="w2">지금 비밀번호<input id="cpw" type="password" autocomplete="current-password"></label><label class="w2">새 비밀번호<input id="npw" type="password" autocomplete="new-password"></label>' +
       '<div class="w4"><button class="btn sm" id="pwsave" type="button">비밀번호 바꾸기</button></div></div></div>' +
       '<div class="savebar"><button class="btn dark" id="ssave">설정 저장</button></div>';
+    /* 첫 화면 바로가기 버튼: 추가·삭제·순서. '설정 저장'을 눌러야 사이트에 반영된다 */
+    var TO = [['list', '전체 이용권']].concat(C.cats.map(function (c) { return ['cat:' + c.id, c.short + ' 이용권']; }), [['mypage', '마이페이지'], ['guide', '이용 안내'], ['faq', '자주 묻는 질문'], ['url', '다른 사이트 주소 (직접 입력)']]);
+    var ART = [['gym', '헬스장 사진'], ['study', '독서실 사진'], ['golf', '골프연습장 사진'], ['locker', '라커 사진'], ['list', '문서 그림'], ['sky', '건물 그림']];
+    var opt = function (L, v) { return L.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
+    function drawQuick() {
+      var Q = C.quick;
+      $('qbox').innerHTML = '<h3 style="font-size:15px;margin-bottom:4px">첫 화면 바로가기 버튼 <span class="cnt" style="font-weight:400">' + Q.length + '개 · 최대 12개</span></h3><p class="cnt" style="margin:0 0 12px">첫 화면 큰 사진 아래에 나오는 버튼입니다. 고친 뒤 맨 아래 <b>설정 저장</b>을 눌러야 반영됩니다.</p>' +
+        (Q.length ? Q.map(function (k, n) {
+          return '<div class="g qrow" data-n="' + n + '" style="align-items:end;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line2)"><label>버튼 이름<input data-q="label" maxlength="12" value="' + esc(k.label) + '"></label><label>누르면 가는 곳<select data-q="to">' + opt(TO, k.to) + '</select></label><label>그림<select data-q="art">' + opt(ART, k.art) + '</select></label>' +
+            '<div style="display:flex;gap:6px;height:42px;align-items:center"><button class="btn sm" type="button" data-up="' + n + '"' + (n ? '' : ' disabled') + ' aria-label="위로">▲</button><button class="btn sm" type="button" data-dn="' + n + '"' + (n < Q.length - 1 ? '' : ' disabled') + ' aria-label="아래로">▼</button><button class="del" type="button" data-qrm="' + n + '">삭제</button></div>' +
+            (k.to === 'url' ? '<label class="w4">주소 (https:// 로 시작)<input data-q="url" maxlength="300" placeholder="https://" value="' + esc(k.url || '') + '"></label>' : '') + '</div>';
+        }).join('') : '<p class="cnt">버튼이 없습니다. 첫 화면에 바로가기 줄이 나오지 않습니다.</p>') +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="qadd"' + (Q.length >= 12 ? ' disabled' : '') + '>＋ 버튼 추가</button><button class="btn sm" type="button" id="qreset">처음 상태로</button></div>';
+      $('qbox').querySelectorAll('[data-q]').forEach(function (el) {
+        el.oninput = el.onchange = function () { var k = Q[+el.closest('.qrow').dataset.n], f = el.dataset.q; k[f] = el.value; if (f === 'to') { if (el.value !== 'url') delete k.url; drawQuick(); } };
+      });
+      var move = function (n, d) { var x = Q.splice(n, 1)[0]; Q.splice(n + d, 0, x); drawQuick(); };
+      $('qbox').querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { move(+b.dataset.up, -1); }; });
+      $('qbox').querySelectorAll('[data-dn]').forEach(function (b) { b.onclick = function () { move(+b.dataset.dn, 1); }; });
+      $('qbox').querySelectorAll('[data-qrm]').forEach(function (b) { b.onclick = function () { Q.splice(+b.dataset.qrm, 1); drawQuick(); }; });
+      $('qadd').onclick = function () { Q.push({ label: '', to: 'list', art: 'list' }); drawQuick(); var i = $('qbox').querySelectorAll('[data-q="label"]'); i[i.length - 1].focus(); };
+      $('qreset').onclick = function () { C.quick = C.cats.map(function (c) { return { label: c.short, to: 'cat:' + c.id, art: c.id }; }).concat([{ label: '마이페이지', to: 'mypage', art: 'list' }, { label: '이용 안내', to: 'guide', art: 'sky' }]); drawQuick(); };
+    }
+    drawQuick();
     $('ssave').onclick = function () {
+      var qbad = C.quick.filter(function (k) { return !String(k.label || '').trim() || (k.to === 'url' && !/^https:\/\/[^\s"'<>]+$/.test(k.url || '')); })[0];
+      if (qbad) return toast(String(qbad.label || '').trim() ? '"' + qbad.label + '" 버튼의 주소는 https:// 로 시작해야 합니다.' : '이름이 비어 있는 바로가기 버튼이 있습니다.');
+      C.quick.forEach(function (k) { k.label = String(k.label).trim(); });
       ['name', 'tagline', 'phone', 'openNote', 'bizInfo'].forEach(function (k) { s[k] = $('s-' + k).value.trim(); });
       ['notice', 'refund'].forEach(function (k) { C[k] = $('s-' + k).value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean); });
       save().then(function () { $('a-name').textContent = s.name + ' 관리자'; });

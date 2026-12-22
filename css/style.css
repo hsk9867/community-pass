@@ -222,7 +222,8 @@ button.tab { cursor: pointer; }
 /* 첫 화면: 카드뉴스를 가운데 한 줄로, 바로가기 6칸은 그 아래 */
 .top { grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .hero { min-height: 0; aspect-ratio: 1180 / 440; }
-.qgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.qgrid { grid-template-columns: repeat(var(--qn, 6), minmax(0, 1fr)); }
+.qgrid[hidden] { display: none; }
 .qcard { min-height: 112px; }
 @media (max-width: 1000px) { .qgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hero { aspect-ratio: 16 / 8; } }
 @media (max-width: 720px) { .qgrid { grid-template-columns: 1fr 1fr; } .hero { aspect-ratio: auto; min-height: 300px; } .qcard { min-height: 88px; } }
