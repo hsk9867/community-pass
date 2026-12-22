@@ -302,6 +302,19 @@ async function superPwHash(h) {
   if (!h.SUPER_PASSWORD || String(h.SUPER_PASSWORD).length < 10) return null;
   const nh = await hashPw(h.SUPER_PASSWORD); await putSetting(h, 'super_pw', nh); return nh;
 }
+/* 첫 비밀번호 정하기: 비밀번호가 하나도 없고(SUPER_PASSWORD 시크릿도 없음), wrangler.jsonc 의 SUPER_SETUP_UNTIL 시각 전일 때만 열린다.
+   한 번 정하면 닫히고, 그 뒤로는 로그인한 사람만 바꿀 수 있다. */
+const setupOpen = async (h) => !(await superPwHash(h)) && Date.now() < (Date.parse(h.SUPER_SETUP_UNTIL || '') || 0);
+async function superSetup(h, req, b) {
+  const key = 'susetup:' + ipOf(req);
+  await locked(h, key);
+  if (!(await setupOpen(h))) bad('지금은 첫 비밀번호를 정할 수 없습니다. 이미 정해졌거나 정할 수 있는 기간이 지났습니다.', 403);
+  const n = String(b.next || '');
+  try { pwRule(n); } catch (e) { await failed(h, key, 10, 30 * 60000); throw e; }
+  await putSetting(h, 'super_pw', await hashPw(n));
+  await log(h, req, '첫 비밀번호 정함');
+  return json({ ok: true }, 200, { 'set-cookie': setCookie('cp_h', await newSession(h, 'super', 'super', ADMIN_TTL), true) });
+}
 async function superLogin(h, req, b) {
   const key = 'super:' + ipOf(req);
   await locked(h, key);
@@ -368,7 +381,7 @@ async function sso(env, req, b, url) {
   await log(env, req, '로그인', '본사 통합관리자에서 들어옴');
   return go({ 'set-cookie': setCookie('cp_a', await newSession(env, 'admin', 'admin', ADMIN_TTL), true) });
 }
-const SUPER_OPEN = { 'POST /api/super/login': superLogin, 'POST /api/super/logout': async (h, req) => { await endSession(h, req, 'super'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_h') }); } };
+const SUPER_OPEN = { 'GET /api/super/state': async (h) => json({ setup: await setupOpen(h) }), 'POST /api/super/setup': superSetup, 'POST /api/super/login': superLogin, 'POST /api/super/logout': async (h, req) => { await endSession(h, req, 'super'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_h') }); } };
 const SUPER = {
   'GET /api/super/me': async () => json({ ok: true }),
   'GET /api/super/sites': superSites,

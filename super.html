@@ -45,11 +45,17 @@ tfoot td { background: #fafbfc; font-weight: 700; border-top: 1px solid var(--li
     <div class="f"><label>비밀번호</label><input id="pw" type="password" autocomplete="current-password" autofocus></div>
     <p id="lerr" style="color:var(--warn);min-height:20px;font-size:14px;margin:0"></p><button class="btn dark full" type="submit">로그인</button></form>
 </div>
+<div class="login" id="setup" hidden>
+  <form class="box" id="sf"><h1>통합관리자 비밀번호 정하기</h1><p>아직 비밀번호가 없습니다. 지금 정하면 바로 로그인됩니다. 한 번 정하면 이 화면은 다시 나오지 않습니다.</p>
+    <div class="f"><label>새 비밀번호 <small style="font-weight:400;color:var(--ink3)">영문과 숫자를 섞어 10자 이상</small></label><input id="np1" type="password" autocomplete="new-password" minlength="10" maxlength="100" required></div>
+    <div class="f"><label>한 번 더</label><input id="np2" type="password" autocomplete="new-password" minlength="10" maxlength="100" required></div>
+    <p id="serr" style="color:var(--warn);min-height:20px;font-size:14px;margin:0"></p><button class="btn dark full" type="submit">비밀번호 정하기</button></form>
+</div>
 <div id="adm" hidden>
   <header class="ahd"><div class="wrap"><b id="a-name">JS홈스퀘어<small>본사 통합관리자</small></b><nav id="tabs"><button data-t="dash">전체 단지</button><button data-t="logs">접속 기록</button></nav>
     <span style="margin-left:auto;display:flex;gap:8px"><button class="pill" id="chpw">비밀번호 변경</button><button class="pill" id="logout">로그아웃</button></span></div></header>
   <main class="amain"><div id="view"></div></main>
 </div>
-<script src="js/super.js?v=20261222a"></script>
+<script src="js/super.js?v=20261222b"></script>
 </body>
 </html>

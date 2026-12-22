@@ -11,7 +11,18 @@
   }
   function toast(m) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
   function fail(e) { if (e.status === 401) { show(false); return; } toast(e.message); }
-  function show(inside) { $('login').hidden = inside; $('adm').hidden = !inside; if (inside) draw(); else $('pw').focus(); }
+  function show(inside) {
+    $('adm').hidden = !inside; $('setup').hidden = true; $('login').hidden = true;
+    if (inside) { draw(); return; }
+    api('GET', 'state').then(function (s) { return !!s.setup; }, function () { return false; }).then(function (first) {
+      $('setup').hidden = !first; $('login').hidden = first; $(first ? 'np1' : 'pw').focus();
+    });
+  }
+  $('sf').addEventListener('submit', function (ev) {
+    ev.preventDefault(); $('serr').textContent = '';
+    if ($('np1').value !== $('np2').value) { $('serr').textContent = '두 번 적은 비밀번호가 다릅니다.'; return; }
+    api('POST', 'setup', { next: $('np1').value }).then(function () { $('np1').value = $('np2').value = ''; show(true); }, function (e) { $('serr').textContent = e.message; if (e.status === 403) setTimeout(function () { show(false); }, 1800); });
+  });
 
   $('lf').addEventListener('submit', function (ev) {
     ev.preventDefault(); $('lerr').textContent = '';
