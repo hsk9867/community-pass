@@ -48,12 +48,13 @@
     view.innerHTML = '<div class="kpis"><div><small>단지</small><b>' + L.length + '<i>곳</i></b></div><div><small>회원</small><b>' + sum(function (s) { return s.users; }).toLocaleString() + '<i>명</i></b></div>'
       + '<div class="' + (wait ? 'hot' : '') + '"><small>처리할 신청 (신청·취소요청)</small><b>' + wait.toLocaleString() + '<i>건</i></b></div><div><small>확정</small><b>' + sum(function (s) { return s.apps['확정']; }).toLocaleString() + '<i>건</i></b></div>'
       + '<div><small>신청 금액 (취소 제외)</small><b>' + won(sum(function (s) { return s.apps.amount; })) + '</b></div></div>'
+      + '<div class="bar"><b>단지 ' + L.length + '곳</b><button class="btn dark" id="siteadd" style="margin-left:auto;height:40px">＋ 단지 추가</button></div>'
       + '<div class="tw"><table><thead><tr><th>번호</th><th>단지</th><th>주소</th><th class="r">회원</th><th class="r">신청</th><th class="r">확정</th><th class="r">취소요청</th><th class="r">신청 금액</th><th>관리자 비밀번호</th><th></th></tr></thead><tbody>'
       + L.map(function (s) {
         return '<tr><td>' + s.n + '</td><td><b>' + esc(s.name) + '</b></td><td>' + s.hosts.map(function (h) { return '<a class="lnk" href="https://' + esc(h) + '/" target="_blank" rel="noopener">' + esc(h) + '</a>'; }).join(' ') + '</td>'
           + '<td class="r">' + s.users + '</td><td class="r">' + s.apps['신청'] + '</td><td class="r">' + s.apps['확정'] + '</td><td class="r">' + s.apps['취소요청'] + '</td><td class="r">' + won(s.apps.amount) + '</td>'
           + '<td>' + (s.hasPw ? '<span class="okpw">정해짐</span>' : '<span class="nopw">아직 없음</span>') + '</td>'
-          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-sub="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">주소 바꾸기</button><button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button></td></tr>';
+          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-sub="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">주소 바꾸기</button><button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button><button class="btn" data-rename="' + s.key + '" data-name="' + esc(s.rname) + '">이름 바꾸기</button><button class="lnk warn" data-del="' + s.key + '" data-name="' + esc(s.rname) + '" data-users="' + s.users + '" data-apps="' + (s.apps['신청'] + s.apps['확정'] + s.apps['취소요청'] + s.apps['취소']) + '">삭제</button></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function logs(L) {
@@ -61,7 +62,21 @@
       + (L.length ? L.map(function (x) { return '<tr><td>' + esc(x.at) + '</td><td>' + esc(x.action) + '</td><td class="memo">' + esc(x.detail) + '</td><td>' + esc(x.ip) + '</td></tr>'; }).join('') : '<tr><td colspan="4">기록이 없습니다.</td></tr>') + '</tbody></table></div>';
   }
   view.addEventListener('click', function (ev) {
-    var e = ev.target.closest('[data-enter]'), p = ev.target.closest('[data-pw]'), u = ev.target.closest('[data-sub]');
+    var e = ev.target.closest('[data-enter]'), p = ev.target.closest('[data-pw]'), u = ev.target.closest('[data-sub]'), rn = ev.target.closest('[data-rename]'), dl = ev.target.closest('[data-del]');
+    if (ev.target.closest('#siteadd')) {
+      var nm = prompt('새 단지 이름을 적어 주세요. (예: 한빛마을 푸르지오)'); if (!nm || !nm.trim()) return;
+      api('POST', 'site-add', { name: nm.trim() }).then(function (r) { toast(nm.trim() + ' 단지를 만들었습니다. 주소: ' + r.host); draw(); }, fail);
+    }
+    if (rn) {
+      var nn = prompt('단지 이름을 적어 주세요.', rn.dataset.name); if (!nn || !nn.trim() || nn.trim() === rn.dataset.name) return;
+      api('POST', 'site-name', { site: rn.dataset.rename, name: nn.trim() }).then(function () { toast('단지 이름을 바꿨습니다.'); draw(); }, fail);
+    }
+    if (dl) {
+      var typed = prompt('[' + dl.dataset.name + '] 단지를 삭제합니다.\n\n이 단지의 회원 ' + dl.dataset.users + '명, 신청 ' + dl.dataset.apps + '건, 설정과 기록이 모두 지워지고 되돌릴 수 없습니다. 단지 주소도 닫힙니다.\n\n삭제하려면 단지 이름을 똑같이 적어 주세요.');
+      if (typed === null) return;
+      if (typed.trim() !== dl.dataset.name) { toast('단지 이름이 달라 삭제하지 않았습니다.'); return; }
+      api('POST', 'site-remove', { site: dl.dataset.del, confirm: typed.trim() }).then(function (r) { toast(dl.dataset.name + ' 단지를 삭제했습니다. (회원 ' + r.users + '명, 신청 ' + r.apps + '건)'); draw(); }, fail);
+    }
     if (u) {
       var sub = prompt(u.dataset.name + ' 단지 주소의 앞부분을 적어 주세요.\n예) hanbit 라고 적으면 hanbit.js-homesquare.kr\n(영문 소문자·숫자·붙임표 2~30자. 비워 두면 정한 주소를 없앱니다. 번호 주소는 계속 열려 있습니다.)', u.dataset.cur);
       if (sub === null) return;

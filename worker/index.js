@@ -3,7 +3,7 @@
    - 관리자 비밀번호 확인·잠금·접속 기록도 모두 서버에서 합니다.
    - 관리자 목록에는 연락처·생년월일을 일부 가려서 보내고, '보기'·엑셀 내려받기는 기록을 남깁니다. */
 import '../js/data.js';
-import { SITES, FIRST, BASE, RESERVED, PASS_THROUGH, resolveSite, subs, forgetSubs, siteDb } from './sites.js';
+import { FIRST, BASE, RESERVED, PASS_THROUGH, resolveSite, registry, saveRegistry, forgetSites, subs, forgetSubs, siteDb } from './sites.js';
 const D = globalThis.CP_DEFAULTS;
 
 const DAY = 86400000;
@@ -282,12 +282,44 @@ async function adminContent(env, req, b) {
       return { label, to, art: ['gym', 'study', 'golf', 'locker', 'list', 'sky'].includes(art) ? art : 'sky', ...(to === 'url' ? { url } : {}) };
     });
   }
-  const s = JSON.stringify({ site: c.site, items: c.items, notice: c.notice, refund: c.refund, faqs: c.faqs, quick });
+  let hero;    // 첫 화면 카드뉴스 사진: 이 단지에 올려 둔 사진 번호만 받는다
+  const have = ((await env.DB.prepare("SELECT k FROM cp_settings WHERE k LIKE 'hero:%'").all()).results || []).map((x) => x.k.slice(5));
+  if (c.hero && Array.isArray(c.hero.slides) && c.hero.slides.length) {
+    if (c.hero.slides.length > 5) bad('카드뉴스 사진은 5장까지 둘 수 있습니다.');
+    const ids = c.hero.slides.map((x) => String(x));
+    if (ids.some((id) => !have.includes(id)) || new Set(ids).size !== ids.length) bad('카드뉴스 사진을 찾지 못했습니다. 사진을 다시 올려 주세요.');
+    hero = { text: c.hero.text !== false, slides: ids };
+  }
+  const s = JSON.stringify({ site: c.site, items: c.items, notice: c.notice, refund: c.refund, faqs: c.faqs, quick, hero });
   if (s.length > 200000) bad('내용이 너무 깁니다.');
   if (!Array.isArray(c.items)) bad('이용권 목록이 비어 있습니다.');
   await putSetting(env, 'content', s);
+  for (const id of have) if (!hero || !hero.slides.includes(id)) await env.DB.prepare('DELETE FROM cp_settings WHERE k=?').bind('hero:' + id).run();   // 안 쓰는 사진 지우기
   await log(env, req, '설정·이용권 저장');
   return json({ ok: true });
+}
+/* 카드뉴스 사진 올리기: 브라우저가 줄여서 보낸 JPEG·PNG·WebP 를 이 단지 설정에 넣어 둔다 (설정 저장 때 안 쓰는 것은 지움) */
+const IMG_MAGIC = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] };
+async function adminHeroImage(env, req, b) {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(b.data || ''));
+  if (!m) bad('JPG·PNG 사진만 올릴 수 있습니다.');
+  if (m[2].length > 900000) bad('사진이 너무 큽니다.', 413);
+  let head; try { head = atob(m[2].slice(0, 16)); } catch { bad('사진 파일이 올바르지 않습니다.'); }
+  if (!IMG_MAGIC[m[1]].every((x, i) => head.charCodeAt(i) === x)) bad('사진 파일이 올바르지 않습니다.');
+  const n = (await env.DB.prepare("SELECT COUNT(*) n FROM cp_settings WHERE k LIKE 'hero:%'").first()).n;
+  if (n >= 12) bad('올려 둔 사진이 너무 많습니다. 설정 저장을 한 번 누른 뒤 다시 올려 주세요.');
+  const id = rand(8);
+  await putSetting(env, 'hero:' + id, m[1] + ';' + m[2]);
+  await log(env, req, '카드뉴스 사진 올림');
+  return json({ id });
+}
+async function heroImage(env, req, b, url) {
+  const id = url.searchParams.get('id') || '';
+  const v = /^[a-f0-9]{16}$/.test(id) ? await getSetting(env, 'hero:' + id) : null;
+  if (!v) return new Response('', { status: 404 });
+  const i = v.indexOf(';'), bin = atob(v.slice(i + 1)), u8 = new Uint8Array(bin.length);
+  for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+  return new Response(u8, { headers: { 'content-type': 'image/' + v.slice(0, i), 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
 }
 async function adminPassword(env, req, b) {
   const h = await adminPwHash(env);
@@ -349,40 +381,75 @@ async function superSites(h) {
     all("SELECT site FROM cps_settings WHERE k='admin_pw'"),
     all("SELECT site, v FROM cps_settings WHERE k='content'"),
   ]);
-  forgetSubs(); const S = await subs(R);
+  forgetSites(); const S = await subs(R), SITES = (await registry(R)).sites;
   const U = {}, A = {}, P = new Set(pws.map((x) => x.site)), N = {};
   users.forEach((x) => (U[x.site] = x.n));
   apps.forEach((x) => { const a = (A[x.site] ??= { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }); a[x.status] = x.n; if (x.status !== '취소') a.amount += x.amt || 0; });
   saved.forEach((x) => { try { const n = JSON.parse(x.v).site?.name; if (n) N[x.site] = String(n).slice(0, 60); } catch { /* 깨진 설정은 건너뜀 */ } });
-  return json(SITES.map((s) => ({ key: s.key, n: s.n, name: N[s.key] || s.name, sub: S[s.key] || '', hosts: [...(S[s.key] ? [S[s.key] + '.' + BASE] : []), ...s.hosts], users: U[s.key] || 0, apps: A[s.key] || { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }, hasPw: P.has(s.key) })));
+  return json(SITES.map((s) => ({ key: s.key, n: s.n, name: N[s.key] || s.name, rname: s.name, sub: S[s.key] || '', hosts: [...(S[s.key] ? [S[s.key] + '.' + BASE] : []), ...s.hosts], users: U[s.key] || 0, apps: A[s.key] || { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }, hasPw: P.has(s.key) })));
 }
-const siteByKey = (k) => SITES.find((s) => s.key === k) || bad('없는 단지입니다.', 404);
+const siteByKey = async (h, k) => { forgetSites(); return (await registry(h.RAW)).sites.find((s) => s.key === k) || bad('없는 단지입니다.', 404); };
 const siteEnv = (h, s) => ({ ...h, site: s.key, DB: siteDb(h.RAW, s.key) });
 // 단지 관리자로 들어가기: 1분짜리 입장권을 만들어 그 단지 주소로 보낸다 (단지 비밀번호 없이)
 async function superEnter(h, req, b) {
-  const s = siteByKey(b.site), e = siteEnv(h, s);
+  const s = await siteByKey(h, b.site), e = siteEnv(h, s);
   const tok = await newSession(e, 'ticket', 'super', 60000);
   await log(h, req, '단지 관리자 들어가기', s.name);
   return json({ url: 'https://' + s.hosts[0] + '/api/sso?t=' + tok });
 }
 /* 단지 주소(앞글자) 정하기. 비워 보내면 정한 주소를 없앤다. 번호 주소는 그대로 남는다. */
 async function superSub(h, req, b) {
-  const s = siteByKey(b.site), v = String(b.sub || '').trim().toLowerCase();
+  const s = await siteByKey(h, b.site), v = String(b.sub || '').trim().toLowerCase();
   if (v) {
     if (!/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/.test(v) || v.length < 2) bad('주소는 영문 소문자·숫자·붙임표(-)로 2~30자, 처음과 끝은 글자나 숫자여야 합니다.');
     if (/^\d+$/.test(v)) bad('숫자만으로 된 주소는 단지 번호 주소로 쓰고 있어 정할 수 없습니다.');
     if (RESERVED.includes(v)) bad('이 주소는 다른 곳에서 쓰고 있어 정할 수 없습니다.');
     forgetSubs(); const map = await subs(h.RAW);
     const other = Object.keys(map).find((k) => map[k] === v && k !== s.key);
-    if (other) bad('이미 ' + siteByKey(other).name + ' 단지가 쓰는 주소입니다.', 409);
+    if (other) bad('이미 다른 단지(' + other.slice(1) + '번)가 쓰는 주소입니다.', 409);
   }
   await putSetting(h, 'sub:' + s.key, v);
   forgetSubs();
   await log(h, req, '단지 주소 바꿈', s.name + ' → ' + (v ? v + '.' + BASE : '(정한 주소 없앰)'));
   return json({ ok: true, host: v ? v + '.' + BASE : '' });
 }
+/* 단지 추가·이름 바꾸기·삭제 */
+const siteName = (v) => { const n = str(v, 40); if (!n) bad('단지 이름을 적어 주세요.'); if (/[<>"'&\\]/.test(n)) bad('단지 이름에 쓸 수 없는 글자가 있습니다. ( < > " \' & \\ )'); return n; };
+async function superSiteAdd(h, req, b) {
+  const name = siteName(b.name);
+  forgetSites(); const reg = await registry(h.RAW);
+  if (reg.sites.length >= 200) bad('단지는 200곳까지 만들 수 있습니다.');
+  if (reg.sites.some((s) => s.name === name)) bad('같은 이름의 단지가 이미 있습니다.', 409);
+  const n = reg.next, key = 's' + n;
+  // 예전에 지운 번호의 찌꺼기가 없도록 한 번 더 비운다
+  await h.RAW.batch(DATA_TABLES.map((tb) => h.RAW.prepare('DELETE FROM ' + tb + ' WHERE site=?').bind(key)));
+  await saveRegistry(h.RAW, { next: n + 1, sites: [...reg.sites, { n, name }] });
+  await log(h, req, '단지 추가', name + ' (' + n + '번)');
+  return json({ ok: true, key, n, host: n + '.' + BASE });
+}
+async function superSiteName(h, req, b) {
+  const s = await siteByKey(h, b.site), name = siteName(b.name), reg = await registry(h.RAW);
+  if (reg.sites.some((x) => x.name === name && x.key !== s.key)) bad('같은 이름의 단지가 이미 있습니다.', 409);
+  await saveRegistry(h.RAW, { next: reg.next, sites: reg.sites.map((x) => (x.key === s.key ? { n: x.n, name } : x)) });
+  await log(h, req, '단지 이름 바꿈', s.name + ' → ' + name);
+  return json({ ok: true });
+}
+const DATA_TABLES = ['cps_users', 'cps_apps', 'cps_sessions', 'cps_settings', 'cps_login_fail', 'cps_admin_logs'];
+/* 단지 삭제: 그 단지의 회원·신청·설정·기록을 모두 지운다(되돌릴 수 없음). 단지 이름을 똑같이 적어 보내야 한다. */
+async function superSiteRemove(h, req, b) {
+  const s = await siteByKey(h, b.site), reg = await registry(h.RAW);
+  if (String(b.confirm || '').trim() !== s.name) bad('단지 이름을 똑같이 적어야 삭제됩니다.');
+  if (reg.sites.length <= 1) bad('마지막 남은 단지는 삭제할 수 없습니다.');
+  const cnt = async (tb) => (await h.RAW.prepare('SELECT COUNT(*) n FROM ' + tb + ' WHERE site=?').bind(s.key).first()).n;
+  const users = await cnt('cps_users'), apps = await cnt('cps_apps');
+  await saveRegistry(h.RAW, { next: reg.next, sites: reg.sites.filter((x) => x.key !== s.key) });   // 먼저 주소부터 닫는다
+  await h.RAW.batch([...DATA_TABLES.map((tb) => h.RAW.prepare('DELETE FROM ' + tb + ' WHERE site=?').bind(s.key)), h.RAW.prepare("DELETE FROM cps_settings WHERE site='hq' AND k=?").bind('sub:' + s.key)]);
+  forgetSites();
+  await log(h, req, '단지 삭제', s.name + ' (' + s.n + '번) · 회원 ' + users + '명, 신청 ' + apps + '건 함께 삭제');
+  return json({ ok: true, users, apps });
+}
 async function superAdminPw(h, req, b) {
-  const s = siteByKey(b.site), e = siteEnv(h, s), n = String(b.next || '');
+  const s = await siteByKey(h, b.site), e = siteEnv(h, s), n = String(b.next || '');
   pwRule(n);
   await putSetting(e, 'admin_pw', await hashPw(n));
   await e.DB.prepare("DELETE FROM cp_sessions WHERE kind='admin'").run();
@@ -417,6 +484,9 @@ const SUPER = {
   'POST /api/super/enter': superEnter,
   'POST /api/super/admin-password': superAdminPw,
   'POST /api/super/subdomain': superSub,
+  'POST /api/super/site-add': superSiteAdd,
+  'POST /api/super/site-name': superSiteName,
+  'POST /api/super/site-remove': superSiteRemove,
   'POST /api/super/password': superPassword,
   'GET /api/super/logs': async (h) => adminLogs(h),
 };
@@ -434,6 +504,7 @@ async function purge(env) {
 /* ---------- 길 찾기 ---------- */
 const ROUTES = {
   'GET /api/boot': boot,
+  'GET /api/img': heroImage,
   'GET /api/id-taken': async (env, req, b, url) => json({ taken: !!(await env.DB.prepare('SELECT 1 FROM cp_users WHERE id=?').bind(str(url.searchParams.get('id'), 20).toLowerCase()).first()) }),
   'POST /api/signup': signup,
   'POST /api/signin': signin,
@@ -458,13 +529,14 @@ const ADMIN = {
   'POST /api/admin/remove': adminRemove,
   'POST /api/admin/remove-user': adminRemoveUser,
   'POST /api/admin/content': adminContent,
+  'POST /api/admin/hero-image': adminHeroImage,
   'POST /api/admin/password': adminPassword,
 };
 
 /* 화면 파일: 1번 단지 이름으로 적혀 있는 글자를 접속한 단지 이름으로 바꿔 보낸다 (관리자가 '기본 설정'에서 이름을 바꾸면 그 값이 우선) */
 async function page(env, req, url, site) {
   const res = await env.ASSETS.fetch(req);
-  if (site.n === 1 || res.status !== 200) return res;
+  if (site.name === FIRST || res.status !== 200) return res;
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('text/html') && url.pathname !== '/js/data.js') return res;
   const h = new Headers(res.headers); h.delete('etag'); h.delete('content-length'); h.set('cache-control', 'no-cache');
@@ -490,7 +562,7 @@ export default {
         const origin = req.headers.get('origin');
         if (origin && origin !== url.origin) bad('허용되지 않은 요청입니다.', 403);
         if (!(req.headers.get('content-type') || '').includes('application/json')) bad('허용되지 않은 요청입니다.', 415);
-        const t = await req.text(); if (t.length > 250000) bad('내용이 너무 깁니다.', 413);
+        const t = await req.text(); if (t.length > (url.pathname === '/api/admin/hero-image' ? 1000000 : 250000)) bad('내용이 너무 깁니다.', 413);
         try { b = t ? JSON.parse(t) : {}; } catch { bad('잘못된 요청입니다.'); }
       }
       if (url.pathname.startsWith('/api/super/')) {

@@ -150,10 +150,49 @@ CP.ready.then(function () {
     view.innerHTML = '<div class="it"><div class="g"><label class="w2">단지·시설 이름<input id="s-name" value="' + esc(s.name) + '"></label><label class="w2">한 줄 소개<input id="s-tagline" value="' + esc(s.tagline) + '"></label>' +
       '<label class="w2">문의 전화<input id="s-phone" value="' + esc(s.phone) + '"></label><label class="w2">신청 시작 안내<input id="s-openNote" value="' + esc(s.openNote) + '"></label>' +
       '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
+      '<div class="it" id="hbox"></div>' +
       '<div class="it" id="qbox"></div>' +
       '<div class="it"><div class="g"><label class="w4">관리자 비밀번호 바꾸기<small>영문과 숫자를 섞어 10자 이상. 바꾸면 다른 기기에 열려 있던 관리자 로그인은 모두 끊깁니다.</small></label><label class="w2">지금 비밀번호<input id="cpw" type="password" autocomplete="current-password"></label><label class="w2">새 비밀번호<input id="npw" type="password" autocomplete="new-password"></label>' +
       '<div class="w4"><button class="btn sm" id="pwsave" type="button">비밀번호 바꾸기</button></div></div></div>' +
       '<div class="savebar"><button class="btn dark" id="ssave">설정 저장</button></div>';
+    /* 첫 화면 카드뉴스 사진: 올리기·삭제·순서. 사진은 올리는 즉시 서버에 저장되지만 '설정 저장'을 눌러야 사이트에 반영된다 */
+    function shrink(file) {   // 큰 사진은 가로 1920 안으로 줄여 JPEG 로
+      return new Promise(function (ok, no) {
+        var img = new Image(), u = URL.createObjectURL(file);
+        img.onload = function () {
+          var k = Math.min(1, 1920 / img.naturalWidth, 1400 / img.naturalHeight), cv = document.createElement('canvas');
+          cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+          var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
+          var q = 0.86, d = cv.toDataURL('image/jpeg', q);
+          while (d.length > 800000 && q > 0.4) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
+          d.length > 800000 ? no(new Error('사진이 너무 큽니다. 더 작은 사진으로 올려 주세요.')) : ok(d);
+        };
+        img.onerror = function () { URL.revokeObjectURL(u); no(new Error('사진 파일을 읽지 못했습니다. JPG·PNG 사진으로 올려 주세요.')); };
+        img.src = u;
+      });
+    }
+    function drawHero() {
+      var H = C.hero, L = H ? H.slides : [];
+      $('hbox').innerHTML = '<h3 style="font-size:15px;margin-bottom:4px">첫 화면 카드뉴스 사진 <span class="cnt" style="font-weight:400">' + (L.length ? L.length + '장 · 최대 5장' : '기본 사진 사용 중') + '</span></h3><p class="cnt" style="margin:0 0 12px">첫 화면 맨 위 큰 사진입니다. 가로로 긴 사진(가로:세로 약 2.5:1)이 잘 맞고, 2장 이상이면 자동으로 넘어갑니다. 고친 뒤 맨 아래 <b>설정 저장</b>을 눌러야 반영됩니다.</p>' +
+        '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">' + (L.length ? L.map(function (id, n) {
+          return '<div style="width:200px"><div style="aspect-ratio:5/2;border-radius:10px;border:1px solid var(--line);background:#eee center/cover url(\'api/img?id=' + id + '\')"></div><div style="display:flex;gap:6px;align-items:center;margin-top:6px"><b style="font-size:13px;margin-right:auto">' + (n + 1) + '번</b><button class="btn sm" type="button" data-hl="' + n + '"' + (n ? '' : ' disabled') + ' aria-label="앞으로">◀</button><button class="btn sm" type="button" data-hr="' + n + '"' + (n < L.length - 1 ? '' : ' disabled') + ' aria-label="뒤로">▶</button><button class="del" type="button" data-hrm="' + n + '">삭제</button></div></div>';
+        }).join('') : '<div style="width:200px"><div style="aspect-ratio:5/2;border-radius:10px;border:1px solid var(--line);background:#eee center/cover url(\'img/hero-2.jpg\')"></div><div class="cnt" style="margin-top:6px">기본 사진</div></div>') + '</div>' +
+        '<label class="ck" style="display:flex;gap:6px;align-items:center;font-size:13.5px;margin-bottom:12px"><input type="checkbox" id="htext" style="width:17px;height:17px"' + (!H || H.text !== false ? ' checked' : '') + (L.length ? '' : ' disabled') + '> 첫 번째 사진 위에 단지 이름과 「이용권 보러 가기」 버튼 보이기 <small style="font-weight:400;color:var(--ink3)">(글자가 들어간 카드뉴스 사진이면 꺼 주세요)</small></label>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="file" id="hfile" accept="image/jpeg,image/png,image/webp" hidden><button class="btn sm" type="button" id="hadd"' + (L.length >= 5 ? ' disabled' : '') + '>＋ 사진 올리기</button><button class="btn sm" type="button" id="hreset"' + (L.length ? '' : ' disabled') + '>기본 사진으로</button></div>';
+      var mv = function (n, d) { var x = L.splice(n, 1)[0]; L.splice(n + d, 0, x); drawHero(); };
+      $('hbox').querySelectorAll('[data-hl]').forEach(function (b) { b.onclick = function () { mv(+b.dataset.hl, -1); }; });
+      $('hbox').querySelectorAll('[data-hr]').forEach(function (b) { b.onclick = function () { mv(+b.dataset.hr, 1); }; });
+      $('hbox').querySelectorAll('[data-hrm]').forEach(function (b) { b.onclick = function () { L.splice(+b.dataset.hrm, 1); if (!L.length) C.hero = null; drawHero(); }; });
+      $('htext').onchange = function () { if (C.hero) C.hero.text = this.checked; };
+      $('hreset').onclick = function () { C.hero = null; drawHero(); };
+      $('hadd').onclick = function () { $('hfile').click(); };
+      $('hfile').onchange = function () {
+        var f = this.files[0]; if (!f) return;
+        $('hadd').disabled = true; $('hadd').textContent = '올리는 중…';
+        shrink(f).then(CP.heroImage).then(function (id) { if (!C.hero) C.hero = { text: true, slides: [] }; C.hero.slides.push(id); toast('사진을 올렸습니다. 설정 저장을 눌러야 반영됩니다.'); drawHero(); }, function (e) { oops(e); drawHero(); });
+      };
+    }
+    drawHero();
     /* 첫 화면 바로가기 버튼: 추가·삭제·순서. '설정 저장'을 눌러야 사이트에 반영된다 */
     var TO = [['list', '전체 이용권']].concat(C.cats.map(function (c) { return ['cat:' + c.id, c.short + ' 이용권']; }), [['mypage', '마이페이지'], ['guide', '이용 안내'], ['faq', '자주 묻는 질문'], ['url', '다른 사이트 주소 (직접 입력)']]);
     var ART = [['gym', '헬스장 사진'], ['study', '독서실 사진'], ['golf', '골프연습장 사진'], ['locker', '라커 사진'], ['list', '문서 그림'], ['sky', '건물 그림']];

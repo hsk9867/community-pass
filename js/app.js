@@ -61,16 +61,17 @@ CP.ready.then(function () {
   P.home = function (el) {
     shell('');
     var items = shown();
-    var slides = [
-      ['sky', S.tagline, S.name + '\n이용권 신청', S.openNote, 'list.html', '이용권 보러 가기', 'img/hero-2.jpg']
-    ];
+    var HS = C.hero ? C.hero.slides.filter(function (id) { return /^[a-f0-9]{16}$/.test(id); }) : [];
+    var slides = (HS.length ? HS.map(function (id) { return 'api/img?id=' + id; }) : ['img/hero-2.jpg']).map(function (src, i) {
+      return ['sky', S.tagline, S.name + '\n이용권 신청', S.openNote, 'list.html', '이용권 보러 가기', src, i === 0 && (!C.hero || C.hero.text !== false), HS.length > 0];
+    });
     var QTO = { list: 'list.html', mypage: 'mypage.html', guide: '#guide', faq: '#faq' };
     var quick = (C.quick || []).map(function (k) {
       var to = String(k.to || ''), href = to.indexOf('cat:') === 0 ? 'list.html?cat=' + encodeURIComponent(to.slice(4)) : to === 'url' ? (/^https:\/\/[^\s"'<>]+$/.test(k.url || '') ? k.url : '') : (QTO[to] || '');
       return href ? ['', k.label, href, IC[k.art] ? k.art : 'sky', to === 'url'] : null;
     }).filter(Boolean);
     el.innerHTML = '<div class="wrap"><div class="top"><div class="hero" id="hero">' +
-      slides.map(function (s, i) { return '<div class="slide' + (i ? '' : ' on') + (s[6] ? ' photo' : '') + '">' + art(s[0], s[6]) + '<div class="tx"' + (s[0] === 'gym' || s[6] ? ' style="color:#fff"' : '') + '><small>' + esc(s[1]) + '</small><h1>' + esc(s[2]).replace(/\n/g, '<br>') + '</h1><a class="btn ' + (s[0] === 'gym' || s[6] ? '' : 'dark') + '" href="' + s[4] + '">' + esc(s[5]) + ' →</a></div></div>'; }).join('') +
+      slides.map(function (s, i) { return '<div class="slide' + (i ? '' : ' on') + (s[6] ? ' photo' : '') + (s[7] ? '' : ' plain') + (s[8] ? ' up' : '') + '">' + art(s[0], s[6]) + (s[7] ? '' : '</div>') + (s[7] ? '' : '<!--') + '<div class="tx"' + (s[0] === 'gym' || s[6] ? ' style="color:#fff"' : '') + '><small>' + esc(s[1]) + '</small><h1>' + esc(s[2]).replace(/\n/g, '<br>') + '</h1><a class="btn ' + (s[0] === 'gym' || s[6] ? '' : 'dark') + '" href="' + s[4] + '">' + esc(s[5]) + ' →</a></div></div>' + (s[7] ? '' : '-->'); }).join('') +
       '<div class="nav"' + (slides.length < 2 ? ' hidden' : '') + '><button id="hp" aria-label="이전">‹</button><span class="num" id="hn">01 / 0' + slides.length + '</span><button id="hx" aria-label="다음">›</button></div></div>' +
       '<div class="qgrid"' + (quick.length ? ' style="--qn:' + Math.min(quick.length, 6) + '"' : ' hidden') + '>' + quick.map(function (k) { return '<a class="qcard" href="' + esc(k[2]) + '"' + (k[4] ? ' target="_blank" rel="noopener"' : '') + '><b>' + esc(k[1]) + '</b><div class="cir">' + art(k[3]) + '</div></a>'; }).join('') + '</div></div>' +
 

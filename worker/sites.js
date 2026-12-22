@@ -21,6 +21,22 @@ export function siteOf(hostname) {
    번호 주소(N.js-homesquare.kr)는 늘 열려 있고, 여기 정한 주소가 하나 더 열린다. 30초 동안 기억해 둔다. */
 export const RESERVED = ['www', 'pass', 'api', 'admin', 'super', 'hq', 'mail', 'ftp', 'ns1', 'ns2', 'm', 'dev', 'test', 'staging', 'app', 'cdn', 'static'];
 export const PASS_THROUGH = ['www'];             // 다른 사이트가 쓰는 주소: 그대로 넘긴다
+/* 단지 목록 (2026-12-22 본사가 추가·삭제). cps_settings 의 site='hq', k='sites', v={ next, list:[{n,name}] }.
+   저장한 적이 없으면 위의 기본 28곳. 번호는 다시 쓰지 않는다(지운 단지의 자료와 섞이지 않게). 30초 동안 기억해 둔다. */
+let regCache = { at: 0, reg: null };
+const toSite = (x) => ({ key: 's' + x.n, n: x.n, name: x.name, hosts: [x.n + '.' + BASE, ...(HOSTS[x.n] || [])] });
+export async function registry(raw) {            // { next, sites: [...] }
+  if (regCache.reg && Date.now() - regCache.at < 30000) return regCache.reg;
+  const r = await raw.prepare("SELECT v FROM cps_settings WHERE site='hq' AND k='sites'").first();
+  let reg = { next: COUNT + 1, sites: SITES };
+  try { if (r && r.v) { const j = JSON.parse(r.v); reg = { next: j.next, sites: j.list.map(toSite) }; } } catch { /* 깨졌으면 기본 목록 */ }
+  regCache = { at: Date.now(), reg }; return reg;
+}
+export const saveRegistry = async (raw, reg) => {
+  await raw.prepare("INSERT INTO cps_settings(site,k,v) VALUES('hq','sites',?) ON CONFLICT(site,k) DO UPDATE SET v=excluded.v").bind(JSON.stringify({ next: reg.next, list: reg.sites.map((s) => ({ n: s.n, name: s.name })) })).run();
+  regCache.at = 0;
+};
+export const forgetSites = () => { regCache.at = 0; subCache.at = 0; };
 let subCache = { at: 0, map: {} };
 export const forgetSubs = () => { subCache.at = 0; };
 export async function subs(raw) {                // { s5: 'hanbit', ... }
@@ -31,12 +47,13 @@ export async function subs(raw) {                // { s5: 'hanbit', ... }
 }
 /* 접속한 주소 → 단지. 우리 도메인인데 어느 단지도 아니면 null (없는 주소) */
 export async function resolveSite(raw, hostname) {
-  if (!hostname.endsWith('.' + BASE)) return siteOf(hostname);          // workers.dev, 시험용 주소
+  const L = (await registry(raw)).sites;
+  if (!hostname.endsWith('.' + BASE)) return L[0] || null;              // workers.dev, 시험용 주소 → 첫 단지
   const label = hostname.slice(0, -BASE.length - 1);
-  const fixed = SITES.find((s) => s.hosts.includes(hostname)); if (fixed) return fixed;
+  const fixed = L.find((s) => s.hosts.includes(hostname)); if (fixed) return fixed;
   const map = await subs(raw);
   const key = Object.keys(map).find((k) => map[k] === label);
-  return SITES.find((s) => s.key === key) || null;
+  return L.find((s) => s.key === key) || null;
 }
 
 /* 한 단지의 자료만 보이게 감싼 DB. 표 이름 cp_ → cps_, 모든 질의에 site 조건을 붙인다. */
