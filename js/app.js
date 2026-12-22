@@ -79,7 +79,7 @@ CP.ready.then(function () {
 
       '<section class="sec" id="guide"><div class="sec-h"><div><h2>이용 안내</h2></div></div>' +
       '<ol class="steps"><li><b>회원가입</b><p>이름, 동·호수, 연락처로 한 번만 가입합니다.</p></li><li><b>이용권 신청</b><p>이용할 시설과 달을 골라 신청합니다.</p></li><li><b>관리자 확인</b><p>확인이 끝나면 상태가 "확정"으로 바뀝니다.</p></li><li><b>시설 이용</b><p>첫 방문 때 출입 등록 후 이용합니다.</p></li></ol>' +
-      '<div class="talls" style="margin-top:20px">' + C.cats.map(function (c) { return '<a class="tall" href="list.html?cat=' + c.id + '">' + art(c.id) + '<div class="tx"><small>' + esc(c.short) + '</small><b>' + esc(c.desc) + '</b></div></a>'; }).join('') + '</div></section>' +
+      '</section>' +
 
       '<section class="sec" id="faq"><div class="sec-h"><div><h2>자주 묻는 질문</h2></div></div><div class="faq">' + C.faqs.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><div class="a">' + esc(f.a) + '</div></details>'; }).join('') + '</div></section></div>';
     var cur = 0, sl = el.querySelectorAll('.slide'), go = function (n) { cur = (n + sl.length) % sl.length; sl.forEach(function (s, i) { s.classList.toggle('on', i === cur); }); $('hn').textContent = '0' + (cur + 1) + ' / 0' + sl.length; };
