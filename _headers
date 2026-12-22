@@ -11,3 +11,11 @@
 /admin
   Cache-Control: no-store
   X-Robots-Tag: noindex
+
+/super.html
+  Cache-Control: no-store
+  X-Robots-Tag: noindex
+
+/super
+  Cache-Control: no-store
+  X-Robots-Tag: noindex

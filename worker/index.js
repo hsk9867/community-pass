@@ -3,11 +3,13 @@
    - 관리자 비밀번호 확인·잠금·접속 기록도 모두 서버에서 합니다.
    - 관리자 목록에는 연락처·생년월일을 일부 가려서 보내고, '보기'·엑셀 내려받기는 기록을 남깁니다. */
 import '../js/data.js';
+import { SITES, FIRST, siteOf, siteDb } from './sites.js';
 const D = globalThis.CP_DEFAULTS;
 
 const DAY = 86400000;
 const USER_TTL = 12 * 3600000;      // 회원 로그인 12시간 (브라우저를 닫으면 쿠키도 사라짐)
 const ADMIN_TTL = 2 * 3600000;      // 관리자 로그인 2시간
+const COOKIE = { user: 'cp_s', admin: 'cp_a', super: 'cp_h' };
 // 회원·신청 내역 자동 파기는 보관 기간이 확정되면 넣는다(12개월 약정 이용권이 있어 신청일 기준으로 지우면 안 됨)
 const KEEP_LOGS = 365 * DAY;        // 관리자 접속 기록 1년 보관
 // 탈퇴한 회원의 신청은 남기되 아이디를 떼어 둔다(같은 아이디로 다시 가입한 사람에게 보이지 않게)
@@ -80,12 +82,12 @@ async function newSession(env, kind, subject, ttl) {
   return tok;
 }
 async function session(env, req, kind) {
-  const tok = cookies(req)[kind === 'admin' ? 'cp_a' : 'cp_s']; if (!tok || !/^[0-9a-f]{64}$/.test(tok)) return null;
+  const tok = cookies(req)[COOKIE[kind]]; if (!tok || !/^[0-9a-f]{64}$/.test(tok)) return null;
   const r = await env.DB.prepare('SELECT subject, expires_at FROM cp_sessions WHERE token=? AND kind=?').bind(await sha(tok), kind).first();
   return r && r.expires_at > Date.now() ? r.subject : null;
 }
 async function endSession(env, req, kind) {
-  const tok = cookies(req)[kind === 'admin' ? 'cp_a' : 'cp_s'];
+  const tok = cookies(req)[COOKIE[kind]];
   if (tok && /^[0-9a-f]{64}$/.test(tok)) await env.DB.prepare('DELETE FROM cp_sessions WHERE token=?').bind(await sha(tok)).run();
 }
 const pubUser = (u) => (u ? { id: u.id, name: u.name, dong: u.dong, ho: u.ho, phone: u.phone, birth: u.birth, joinedAt: stamp(u.joined_at) } : null);
@@ -199,14 +201,15 @@ async function cancel(env, req, b) {
 /* ---------- 관리자 API ---------- */
 async function adminPwHash(env) {
   const h = await getSetting(env, 'admin_pw'); if (h) return h;
-  if (!env.ADMIN_PASSWORD || String(env.ADMIN_PASSWORD).length < 10) return null;      // 처음 비밀번호는 서버 비밀값(ADMIN_PASSWORD)으로만 정함
+  // 처음 비밀번호: 본사 통합관리자가 정해 준다. 서버 비밀값(ADMIN_PASSWORD)은 1번 단지에만 쓴다(28개 단지가 같은 비밀번호가 되지 않게)
+  if (env.site !== 's1' || !env.ADMIN_PASSWORD || String(env.ADMIN_PASSWORD).length < 10) return null;
   const nh = await hashPw(env.ADMIN_PASSWORD); await putSetting(env, 'admin_pw', nh); return nh;
 }
 async function adminLogin(env, req, b) {
   const key = 'admin:' + ipOf(req);
   await locked(env, key);
   const h = await adminPwHash(env);
-  if (!h) bad('관리자 비밀번호가 아직 정해지지 않았습니다.', 503);
+  if (!h) bad('관리자 비밀번호가 아직 정해지지 않았습니다. 본사에 문의해 주십시오.', 503);
   if (!(await checkPw(b.password, h))) {
     const lock = await failed(env, key, 5, 30 * 60000);
     await log(env, req, '로그인 실패', lock ? '5회 실패로 30분 잠금' : '');
@@ -276,9 +279,9 @@ async function adminContent(env, req, b) {
 }
 async function adminPassword(env, req, b) {
   const h = await adminPwHash(env);
-  if (!(await checkPw(b.current, h))) bad('지금 비밀번호가 맞지 않습니다.', 401);
+  if (!h || !(await checkPw(b.current, h))) bad('지금 비밀번호가 맞지 않습니다.', 401);
   const n = String(b.next || '');
-  if (n.length < 10 || !/[A-Za-z]/.test(n) || !/\d/.test(n)) bad('새 비밀번호는 영문과 숫자를 섞어 10자 이상으로 정해 주세요.');
+  pwRule(n);
   await putSetting(env, 'admin_pw', await hashPw(n));
   await env.DB.prepare("DELETE FROM cp_sessions WHERE kind='admin'").run();     // 다른 곳에 열려 있던 관리자 로그인도 모두 끊음
   await log(env, req, '관리자 비밀번호 변경');
@@ -290,13 +293,98 @@ async function adminLogs(env) {
   return json((r.results || []).map((x) => ({ at: stamp(x.at), ip: x.ip, action: x.action, detail: x.detail })));
 }
 
+const pwRule = (n) => { if (n.length < 10 || n.length > 100 || !/[A-Za-z]/.test(n) || !/\d/.test(n)) bad('새 비밀번호는 영문과 숫자를 섞어 10자 이상으로 정해 주세요.'); };
+
+/* ---------- 본사 통합관리자 (모든 단지) ----------
+   본사 자료(비밀번호·로그인·접속 기록)는 site='hq' 로 따로 둔다. 단지 자료는 env.RAW(감싸지 않은 DB)로 한꺼번에 센다. */
+async function superPwHash(h) {
+  const v = await getSetting(h, 'super_pw'); if (v) return v;
+  if (!h.SUPER_PASSWORD || String(h.SUPER_PASSWORD).length < 10) return null;
+  const nh = await hashPw(h.SUPER_PASSWORD); await putSetting(h, 'super_pw', nh); return nh;
+}
+async function superLogin(h, req, b) {
+  const key = 'super:' + ipOf(req);
+  await locked(h, key);
+  const hash = await superPwHash(h);
+  if (!hash) bad('본사 통합관리자 비밀번호가 아직 정해지지 않았습니다.', 503);
+  if (!(await checkPw(b.password, hash))) {
+    const lock = await failed(h, key, 5, 30 * 60000);
+    await log(h, req, '로그인 실패', lock ? '5회 실패로 30분 잠금' : '');
+    bad(lock ? '비밀번호를 5번 틀려 30분 동안 로그인을 막았습니다.' : '비밀번호가 맞지 않습니다.', 401);
+  }
+  await cleared(h, key);
+  await log(h, req, '로그인');
+  return json({ ok: true }, 200, { 'set-cookie': setCookie('cp_h', await newSession(h, 'super', 'super', ADMIN_TTL), true) });
+}
+async function superSites(h) {
+  const R = h.RAW, all = (sql) => R.prepare(sql).all().then((r) => r.results || []);
+  const [users, apps, pws, saved] = await Promise.all([
+    all('SELECT site, COUNT(*) n FROM cps_users GROUP BY site'),
+    all('SELECT site, status, COUNT(*) n, SUM(amount) amt FROM cps_apps GROUP BY site, status'),
+    all("SELECT site FROM cps_settings WHERE k='admin_pw'"),
+    all("SELECT site, v FROM cps_settings WHERE k='content'"),
+  ]);
+  const U = {}, A = {}, P = new Set(pws.map((x) => x.site)), N = {};
+  users.forEach((x) => (U[x.site] = x.n));
+  apps.forEach((x) => { const a = (A[x.site] ??= { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }); a[x.status] = x.n; if (x.status !== '취소') a.amount += x.amt || 0; });
+  saved.forEach((x) => { try { const n = JSON.parse(x.v).site?.name; if (n) N[x.site] = String(n).slice(0, 60); } catch { /* 깨진 설정은 건너뜀 */ } });
+  return json(SITES.map((s) => ({ key: s.key, n: s.n, name: N[s.key] || s.name, hosts: s.hosts, users: U[s.key] || 0, apps: A[s.key] || { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }, hasPw: P.has(s.key) })));
+}
+const siteByKey = (k) => SITES.find((s) => s.key === k) || bad('없는 단지입니다.', 404);
+const siteEnv = (h, s) => ({ ...h, site: s.key, DB: siteDb(h.RAW, s.key) });
+// 단지 관리자로 들어가기: 1분짜리 입장권을 만들어 그 단지 주소로 보낸다 (단지 비밀번호 없이)
+async function superEnter(h, req, b) {
+  const s = siteByKey(b.site), e = siteEnv(h, s);
+  const tok = await newSession(e, 'ticket', 'super', 60000);
+  await log(h, req, '단지 관리자 들어가기', s.name);
+  return json({ url: 'https://' + s.hosts[0] + '/api/sso?t=' + tok });
+}
+async function superAdminPw(h, req, b) {
+  const s = siteByKey(b.site), e = siteEnv(h, s), n = String(b.next || '');
+  pwRule(n);
+  await putSetting(e, 'admin_pw', await hashPw(n));
+  await e.DB.prepare("DELETE FROM cp_sessions WHERE kind='admin'").run();
+  await log(h, req, '단지 관리자 비밀번호 정함', s.name);
+  await log(e, req, '관리자 비밀번호 변경', '본사 통합관리자가 정함');
+  return json({ ok: true });
+}
+async function superPassword(h, req, b) {
+  const hash = await superPwHash(h);
+  if (!hash || !(await checkPw(b.current, hash))) bad('지금 비밀번호가 맞지 않습니다.', 401);
+  const n = String(b.next || ''); pwRule(n);
+  await putSetting(h, 'super_pw', await hashPw(n));
+  await h.DB.prepare("DELETE FROM cp_sessions WHERE kind='super'").run();
+  await log(h, req, '통합관리자 비밀번호 변경');
+  return json({ ok: true }, 200, { 'set-cookie': setCookie('cp_h', await newSession(h, 'super', 'super', ADMIN_TTL), true) });
+}
+// 입장권 확인 → 이 단지 관리자 로그인으로 바꾼다 (입장권은 한 번 쓰면 사라짐)
+async function sso(env, req, b, url) {
+  const tok = url.searchParams.get('t') || '';
+  const go = (h = {}) => new Response(null, { status: 302, headers: { location: '/admin.html', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', ...h } });
+  if (!/^[0-9a-f]{64}$/.test(tok)) return go();
+  const r = await env.DB.prepare("SELECT expires_at FROM cp_sessions WHERE token=? AND kind='ticket'").bind(await sha(tok)).first();
+  await env.DB.prepare("DELETE FROM cp_sessions WHERE token=? AND kind='ticket'").bind(await sha(tok)).run();
+  if (!r || r.expires_at < Date.now()) return go();
+  await log(env, req, '로그인', '본사 통합관리자에서 들어옴');
+  return go({ 'set-cookie': setCookie('cp_a', await newSession(env, 'admin', 'admin', ADMIN_TTL), true) });
+}
+const SUPER_OPEN = { 'POST /api/super/login': superLogin, 'POST /api/super/logout': async (h, req) => { await endSession(h, req, 'super'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_h') }); } };
+const SUPER = {
+  'GET /api/super/me': async () => json({ ok: true }),
+  'GET /api/super/sites': superSites,
+  'POST /api/super/enter': superEnter,
+  'POST /api/super/admin-password': superAdminPw,
+  'POST /api/super/password': superPassword,
+  'GET /api/super/logs': async (h) => adminLogs(h),
+};
+
 /* ---------- 보관 기간이 지난 정보 파기 (매일) ---------- */
 async function purge(env) {
   const now = Date.now();
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM cp_sessions WHERE expires_at<?').bind(now),
-    env.DB.prepare('DELETE FROM cp_login_fail WHERE until<? AND until>0').bind(now - DAY),
-    env.DB.prepare('DELETE FROM cp_admin_logs WHERE at<?').bind(now - KEEP_LOGS),
+    env.DB.prepare('DELETE FROM cps_sessions WHERE expires_at<?').bind(now),
+    env.DB.prepare('DELETE FROM cps_login_fail WHERE until<? AND until>0').bind(now - DAY),
+    env.DB.prepare('DELETE FROM cps_admin_logs WHERE at<?').bind(now - KEEP_LOGS),
   ]);
 }
 
@@ -312,6 +400,7 @@ const ROUTES = {
   'POST /api/apply': apply,
   'GET /api/my-apps': myApps,
   'POST /api/cancel': cancel,
+  'GET /api/sso': sso,
   'POST /api/admin/login': adminLogin,
   'POST /api/admin/logout': async (env, req) => { await endSession(env, req, 'admin'); await log(env, req, '로그아웃'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_a') }); },
 };
@@ -329,11 +418,23 @@ const ADMIN = {
   'POST /api/admin/password': adminPassword,
 };
 
+/* 화면 파일: 1번 단지 이름으로 적혀 있는 글자를 접속한 단지 이름으로 바꿔 보낸다 (관리자가 '기본 설정'에서 이름을 바꾸면 그 값이 우선) */
+async function page(env, req, url, site) {
+  const res = await env.ASSETS.fetch(req);
+  if (site.n === 1 || res.status !== 200) return res;
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('text/html') && url.pathname !== '/js/data.js') return res;
+  const h = new Headers(res.headers); h.delete('etag'); h.delete('content-length'); h.set('cache-control', 'no-cache');
+  return new Response((await res.text()).split(FIRST).join(site.name), { status: 200, headers: h });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.protocol === 'http:' && url.hostname.endsWith('js-homesquare.kr')) { url.protocol = 'https:'; return Response.redirect(url.href, 301); }
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    const site = siteOf(url.hostname), raw = env.DB;
+    if (!url.pathname.startsWith('/api/')) return page(env, req, url, site);
+    env = { ...env, RAW: raw, DB: siteDb(raw, site.key), site: site.key };   // 이 아래로는 이 단지 자료만 보인다
     try {
       const key = req.method + ' ' + url.pathname;
       let b = {};
@@ -344,6 +445,13 @@ export default {
         if (!(req.headers.get('content-type') || '').includes('application/json')) bad('허용되지 않은 요청입니다.', 415);
         const t = await req.text(); if (t.length > 250000) bad('내용이 너무 깁니다.', 413);
         try { b = t ? JSON.parse(t) : {}; } catch { bad('잘못된 요청입니다.'); }
+      }
+      if (url.pathname.startsWith('/api/super/')) {
+        const h = { ...env, DB: siteDb(raw, 'hq'), site: 'hq' };
+        if (SUPER_OPEN[key]) return await SUPER_OPEN[key](h, req, b, url);
+        if (!SUPER[key]) return json({ error: '없는 주소입니다.' }, 404);
+        if (!(await session(h, req, 'super'))) bad('본사 통합관리자 로그인이 필요합니다.', 401);
+        return await SUPER[key](h, req, b, url);
       }
       if (ROUTES[key]) return await ROUTES[key](env, req, b, url);
       if (ADMIN[key]) { await needAdmin(env, req); return await ADMIN[key](env, req, b, url); }

@@ -35,23 +35,21 @@ tfoot td { background: #fafbfc; font-weight: 700; border-top: 1px solid var(--li
 .it .btn { height: 42px; }
 .pwbox { background: #eef3ff; border: 1px solid #c9d7ff; color: #1b3fa8; border-radius: 10px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; } .pwbox b { font-size: 17px; letter-spacing: .06em; margin: 0 4px; }
 .demo { background: #fff8e6; border: 1px solid #f3dfa8; color: #7a5a00; border-radius: 10px; padding: 10px 14px; font-size: 13.5px; margin-bottom: 14px; }
+.tw td .btn { height: 34px; padding: 0 12px; font-size: 13px; } td.acts { display: flex; gap: 6px; } .nopw { color: var(--warn); font-weight: 700; } .okpw { color: #0b7a44; font-weight: 700; }
 @media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .it .g { grid-template-columns: 1fr 1fr; } .it .g .btn { grid-column: 1 / -1; } .ahd .wrap { gap: 8px 10px; flex-wrap: wrap; height: auto; padding-top: 10px; } #tabs { order: 3; width: 100%; padding-bottom: 8px; } .kpis div:last-child { grid-column: 1 / -1; } }
 </style>
 </head>
 <body>
 <div class="login" id="login" hidden>
-  <form class="box" id="lf"><h1>본사 통합관리자 로그인</h1><p>처음 비밀번호는 0000 입니다. 로그인 후 오른쪽 위 '비밀번호 변경'에서 바꿔 주세요.</p>
+  <form class="box" id="lf"><h1>본사 통합관리자 로그인</h1><p>5번 틀리면 30분 동안 로그인이 막힙니다. 로그인은 2시간 뒤 자동으로 끝납니다.</p>
     <div class="f"><label>비밀번호</label><input id="pw" type="password" autocomplete="current-password" autofocus></div>
     <p id="lerr" style="color:var(--warn);min-height:20px;font-size:14px;margin:0"></p><button class="btn dark full" type="submit">로그인</button></form>
 </div>
 <div id="adm" hidden>
-  <header class="ahd"><div class="wrap"><b id="a-name">JS홈스퀘어<small>본사 통합관리자</small></b><nav id="tabs"><button data-t="dash">전체 현황</button><button data-t="apps">전체 신청 내역</button><button data-t="admins">지점 관리자</button></nav>
+  <header class="ahd"><div class="wrap"><b id="a-name">JS홈스퀘어<small>본사 통합관리자</small></b><nav id="tabs"><button data-t="dash">전체 단지</button><button data-t="logs">접속 기록</button></nav>
     <span style="margin-left:auto;display:flex;gap:8px"><button class="pill" id="chpw">비밀번호 변경</button><button class="pill" id="logout">로그아웃</button></span></div></header>
-  <main class="amain"><div class="demo">시안 단계 안내: <b>불당마을 동일하이빌</b>은 이 브라우저에 저장된 실제 시안 자료이고, <b>예시</b> 표시가 붙은 단지는 화면을 보여 드리기 위한 가상 자료입니다. 지점 관리자 계정도 이 브라우저에만 저장됩니다.</div><div id="view"></div></main>
+  <main class="amain"><div id="view"></div></main>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="js/data.js?v=20261221a"></script>
-<script src="js/store.js?v=20261221a"></script>
-<script src="js/super.js?v=20261221a"></script>
+<script src="js/super.js?v=20261222a"></script>
 </body>
 </html>
