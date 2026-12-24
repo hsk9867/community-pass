@@ -229,7 +229,7 @@ CP.ready.then(function () {
       var c = $('cpw').value, n = $('npw').value;
       if (!c || !n) return toast('지금 비밀번호와 새 비밀번호를 모두 적어 주세요.');
       if (n.length < 10 || !/[A-Za-z]/.test(n) || !/\d/.test(n)) return toast('새 비밀번호는 영문과 숫자를 섞어 10자 이상으로 정해 주세요.');
-      CP.setPassword(c, n).then(function () { $('cpw').value = $('npw').value = ''; toast('관리자 비밀번호를 바꿨습니다.'); }).catch(oops);
+      CP.setPassword(c, n).then(function () { $('cpw').value = $('npw').value = ''; toast('관리자 비밀번호를 바꿨습니다.'); }).catch(function (e) { if (e && e.status === 401 && /맞지 않/.test(e.message || '')) return toast(e.message); oops(e); });   // 지금 비밀번호가 틀린 것은 로그인이 끝난 것이 아니다
     };
   }
 

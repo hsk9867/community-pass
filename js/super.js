@@ -33,7 +33,7 @@
     var cur = prompt('지금 통합관리자 비밀번호'); if (!cur) return;
     var next = prompt('새 비밀번호 (영문과 숫자를 섞어 10자 이상)'); if (!next) return;
     if (next !== prompt('새 비밀번호를 한 번 더 적어 주세요')) { toast('두 번 적은 비밀번호가 다릅니다.'); return; }
-    api('POST', 'password', { current: cur, next: next }).then(function () { toast('비밀번호를 바꿨습니다.'); }, fail);
+    api('POST', 'password', { current: cur, next: next }).then(function () { toast('비밀번호를 바꿨습니다.'); }, function (e) { if (e && e.status === 401 && /맞지 않/.test(e.message || '')) return toast(e.message); fail(e); });   // 지금 비밀번호가 틀린 것은 로그인이 끝난 것이 아니다
   });
   $('tabs').addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (b) { tab = b.dataset.t; draw(); } });
 
