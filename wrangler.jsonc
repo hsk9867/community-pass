@@ -10,44 +10,15 @@
   "compatibility_date": "2025-01-01",
   "workers_dev": true,
   // 단지 주소: 1~28 은 임시 번호 주소 (worker/sites.js). pass 는 1번 단지(불당마을 동일하이빌)의 기존 주소
-  "routes": [
-    { "pattern": "pass.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "1.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "2.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "3.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "4.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "5.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "6.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "7.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "8.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "9.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "10.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "11.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "12.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "13.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "14.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "15.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "16.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "17.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "18.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "19.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "20.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "21.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "22.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "23.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "24.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "25.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "26.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "27.js-homesquare.kr", "custom_domain": true },
-    { "pattern": "28.js-homesquare.kr", "custom_domain": true },
-    // 본사 통합관리자가 정하는 단지 주소(아무 앞글자)를 받는 경로. DNS 에 * 레코드(프록시)가 있어야 열린다
-    { "pattern": "*.js-homesquare.kr/*", "zone_name": "js-homesquare.kr" }
-  ],
+  // 2026-12-24 AWS 로 이전: pass·단지 주소는 이제 AWS 서버(EC2 52.78.166.44, DNS * 레코드)가 받는다.
+  // 이 Worker 에는 주소를 붙이지 않는다. 여기에 routes 를 다시 적고 배포하면 주소가 Worker 로 되돌아가니 주의.
+  // (되돌려야 할 때만: git 기록의 routes 목록을 복원해 배포하고 DNS * 레코드를 AAAA 100:: 로 바꾼다)
+  "routes": [],
   "assets": { "directory": "./", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": true },
   "d1_databases": [
     { "binding": "DB", "database_name": "hongslab-db", "database_id": "ff8469d1-609d-4e7c-bd8c-3cd62b5c1039" }
   ],
-  // 본사 통합관리자 첫 비밀번호를 화면(/super)에서 정할 수 있는 마감 시각. 지나면 닫힌다 (2026-12-22 사용자 요청, 휴대폰에서 정하려고)
-  "vars": { "SUPER_SETUP_UNTIL": "2026-12-23T23:59:00+09:00" },
+  // 본사 통합관리자 첫 비밀번호를 화면(/super)에서 정할 수 있는 마감 시각. 지나면 닫힌다 (2026-12-24 비밀번호 분실로 초기화하며 다시 엶)
+  "vars": { "SUPER_SETUP_UNTIL": "2026-12-24T17:30:00+09:00" },
   "triggers": { "crons": ["20 18 * * *"] }
 }

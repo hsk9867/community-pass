@@ -12,3 +12,8 @@ migrations
 quick-options.html
 test
 .dev.vars
+*.local.txt
+aws
+cf-token.local.txt
+package.json
+package-lock.json

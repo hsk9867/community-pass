@@ -4,3 +4,4 @@ _*.html
 node_modules
 .dev.vars
 test/*.log
+*.local.txt
