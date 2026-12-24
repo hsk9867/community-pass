@@ -222,7 +222,7 @@ CP.ready.then(function () {
     f.onsubmit = function (e) {
       e.preventDefault();
       if (!f.id.value.trim() || !f.pw.value) { $('err').textContent = '아이디와 비밀번호를 입력해 주십시오.'; return; }
-      CP.signin(f.id.value.trim(), f.pw.value).then(function () { location.href = next; }).catch(function (e2) { $('err').textContent = e2.message; });
+      CP.signin(f.id.value.trim(), f.pw.value).then(function (u) { location.href = u && u.mustChange ? 'mypage.html' : next; })   /* 임시 비밀번호로 들어오면 비밀번호부터 바꾸게 한다 */.catch(function (e2) { $('err').textContent = e2.message; });
     };
   };
 
@@ -292,10 +292,10 @@ CP.ready.then(function () {
     }
     function info() {
       var u = CP.user();
-      $('mp').innerHTML = '<form class="box" id="uf" novalidate><div class="f"><label>아이디</label><input value="' + esc(u.id) + '" disabled style="background:var(--soft)"></div><div class="f"><label>이름</label><input name="name" value="' + esc(u.name) + '" maxlength="20"></div>' +
+      $('mp').innerHTML = '<form class="box" id="uf" novalidate>' + (u.mustChange ? '<p class="note" style="background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;color:#6b4e00;margin:0 0 14px"><b>임시 비밀번호로 로그인했습니다.</b> 아래 "새 비밀번호"에 앞으로 쓸 비밀번호를 적고 저장해 주십시오. 임시 비밀번호는 발급 후 24시간까지만 쓸 수 있습니다.</p>' : '') + '<div class="f"><label>아이디</label><input value="' + esc(u.id) + '" disabled style="background:var(--soft)"></div><div class="f"><label>이름</label><input name="name" value="' + esc(u.name) + '" maxlength="20"></div>' +
         '<div class="row2"><div class="f"><label>동</label><input name="dong" value="' + esc(u.dong) + '" maxlength="6"></div><div class="f"><label>호</label><input name="ho" value="' + esc(u.ho) + '" maxlength="6"></div></div>' +
         '<div class="f"><label>연락처</label><input name="phone" value="' + esc(u.phone) + '" maxlength="13"></div><div class="f"><label>생년월일</label><input name="birth" value="' + esc(u.birth || '') + '" maxlength="8"></div>' +
-        '<div class="f"><label>새 비밀번호</label><input name="pw" type="password" autocomplete="new-password" placeholder="바꿀 때만 입력 (8자 이상)"></div>' +
+        '<div class="f"><label>새 비밀번호</label><input name="pw" type="password" autocomplete="new-password" placeholder="' + (u.mustChange ? '새 비밀번호 (8자 이상)' : '바꿀 때만 입력 (8자 이상)') + '"></div>' +
         '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">내 정보 저장</button></form>' +
         '<div class="box wd"><h2>회원 탈퇴</h2><p class="note">탈퇴하면 회원 정보가 바로 삭제되고 되돌릴 수 없습니다. 이미 접수된 이용권 신청 내역은 관리비 정산을 위해 관리자에게 남습니다. 이용 중인 이용권이 있으면 먼저 취소를 요청해 주십시오.</p>' +
         '<div class="f"><label>비밀번호 확인</label><input id="wdpw" type="password" autocomplete="current-password"></div><p id="wderr" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn full" id="wdbtn" type="button">탈퇴하기</button></div>';
@@ -309,10 +309,11 @@ CP.ready.then(function () {
         e.preventDefault(); var v = function (k) { return f[k].value.trim(); };
         if (!v('name') || !v('dong') || !v('ho') || v('phone').replace(/\D/g, '').length < 10) { $('err').textContent = '이름, 동·호수, 연락처를 정확히 적어 주십시오.'; return; }
         CP.updateMe({ name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), password: f.pw.value })
-          .then(function () { toast('내 정보를 저장했습니다.'); $('err').textContent = ''; f.pw.value = ''; }).catch(function (e2) { $('err').textContent = e2.message; });
+          .then(function (nu) { toast('내 정보를 저장했습니다.'); $('err').textContent = ''; f.pw.value = ''; if (u.mustChange && !(nu && nu.mustChange)) info(); }).catch(function (e2) { $('err').textContent = e2.message; });
       };
     }
     el.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { el.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t === b); }); (b.dataset.t === 'o' ? orders : info)(); }; });
+    if (ME.mustChange) el.querySelector('.tab[data-t="i"]').click(); else
     orders();
   };
 

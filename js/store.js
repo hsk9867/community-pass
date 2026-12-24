@@ -62,6 +62,7 @@
     reveal: function (kind, key) { return api('POST', 'admin/reveal', { kind: kind, key: key }); },
     exportRows: function (kind, keys, reason) { return api('POST', 'admin/export', { kind: kind, keys: keys, reason: reason }); },
     removeUser: function (id) { return api('POST', 'admin/remove-user', { id: id }); },
+    resetUserPw: function (id) { return api('POST', 'admin/reset-user-pw', { id: id }); },
     setStatus: function (no, st) { return api('POST', 'admin/status', { no: no, status: st }); },
     remove: function (no) { return api('POST', 'admin/remove', { no: no }); }
   };

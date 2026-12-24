@@ -98,8 +98,21 @@ CP.ready.then(function () {
       function tbl() {
         var l = list();
         $('utbl').innerHTML = l.length ? '<div class="tw"><table><thead><tr><th>가입일시</th><th>아이디</th><th>이름</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>신청 수</th><th>마지막 로그인</th><th></th></tr></thead><tbody>' + l.map(function (u) {
-          return '<tr><td class="num">' + esc(u.joinedAt) + '</td><td>' + esc(u.id) + '</td><td><b>' + esc(u.name) + '</b></td><td class="num">' + esc(u.dong) + '동 ' + esc(u.ho) + '호</td><td class="num"><span class="ph">' + esc(u.phone) + '</span>' + revealBtn('user', u.id) + '</td><td class="num bd">' + esc(u.birth || '') + '</td><td class="num">' + n(u.id) + '건</td><td class="num">' + esc(u.lastLogin || '') + '</td><td><button class="del" data-du="' + esc(u.id) + '">삭제</button></td></tr>';
+          return '<tr><td class="num">' + esc(u.joinedAt) + '</td><td>' + esc(u.id) + '</td><td><b>' + esc(u.name) + '</b></td><td class="num">' + esc(u.dong) + '동 ' + esc(u.ho) + '호</td><td class="num"><span class="ph">' + esc(u.phone) + '</span>' + revealBtn('user', u.id) + '</td><td class="num bd">' + esc(u.birth || '') + '</td><td class="num">' + n(u.id) + '건</td><td class="num">' + esc(u.lastLogin || '') + '</td><td style="white-space:nowrap"><button class="rv" data-pw="' + esc(u.id) + '" data-name="' + esc(u.name) + '">임시 비밀번호</button> <button class="del" data-du="' + esc(u.id) + '">삭제</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty">' + (us.length ? '검색 결과가 없습니다.' : '아직 가입한 회원이 없습니다.') + '</div>';
+        /* 임시 비밀번호: 회원이 비밀번호를 잊었을 때. 두 번 눌러야 발급되고, 화면에 한 번만 보여 준다 */
+        $('utbl').querySelectorAll('[data-pw]').forEach(function (b) { b.onclick = function () {
+          if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 발급'; setTimeout(function () { delete b.dataset.arm; b.textContent = '임시 비밀번호'; }, 3000); return; }
+          delete b.dataset.arm; b.textContent = '임시 비밀번호';
+          CP.resetUserPw(b.dataset.pw).then(function (r) {
+            var m = document.createElement('div'); m.id = 'tmpbox'; m.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px';
+            m.innerHTML = '<div style="background:#fff;border-radius:16px;padding:26px 24px;max-width:420px;width:100%"><h2 style="font-size:19px;margin:0 0 6px">' + esc(b.dataset.name) + ' (' + esc(b.dataset.pw) + ') 임시 비밀번호</h2>' +
+              '<p id="tmpval" class="num" style="font-size:30px;font-weight:800;letter-spacing:2px;text-align:center;background:var(--soft);border-radius:12px;padding:16px;margin:14px 0;user-select:all">' + esc(r.password) + '</p>' +
+              '<p style="font-size:14px;color:var(--ink2);line-height:1.7;margin:0 0 16px">· 본인(동·호수, 연락처)을 확인한 뒤 알려 주세요.<br>· ' + esc(r.until) + ' 까지 쓸 수 있고, 로그인하면 새 비밀번호를 정하도록 안내합니다.<br>· 이 창을 닫으면 다시 볼 수 없습니다. 필요하면 다시 발급해 주세요.<br>· 기존 비밀번호와 열려 있던 로그인은 모두 끊겼습니다.</p>' +
+              '<button class="btn dark full" type="button" id="tmpok">확인했습니다</button></div>';
+            document.body.appendChild(m); $('tmpok').onclick = function () { m.remove(); };
+          }).catch(oops);
+        }; });
         $('utbl').querySelectorAll('[data-du]').forEach(function (b) { b.onclick = function () { if (b.dataset.arm) { CP.removeUser(b.dataset.du).then(drawUsers).catch(oops); return; } b.dataset.arm = '1'; b.textContent = '한 번 더'; setTimeout(function () { delete b.dataset.arm; b.textContent = '삭제'; }, 3000); }; });
         bindReveal($('utbl'));
       }

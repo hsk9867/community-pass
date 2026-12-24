@@ -90,7 +90,14 @@ async function endSession(env, req, kind) {
   const tok = cookies(req)[COOKIE[kind]];
   if (tok && /^[0-9a-f]{64}$/.test(tok)) await env.DB.prepare('DELETE FROM cp_sessions WHERE token=?').bind(await sha(tok)).run();
 }
-const pubUser = (u) => (u ? { id: u.id, name: u.name, dong: u.dong, ho: u.ho, phone: u.phone, birth: u.birth, joinedAt: stamp(u.joined_at) } : null);
+const pubUser = (u, must) => (u ? { id: u.id, name: u.name, dong: u.dong, ho: u.ho, phone: u.phone, birth: u.birth, joinedAt: stamp(u.joined_at), ...(must ? { mustChange: true } : {}) } : null);
+/* 임시 비밀번호 (2026-12-24): 회원이 비밀번호를 잊으면 단지 관리자가 발급한다. 설정 pwtmp:<아이디> = 쓸 수 있는 마감 시각(24시간).
+   마감 전에는 로그인되고 화면이 새 비밀번호를 정하라고 안내한다. 마감이 지나면 그 비밀번호로는 로그인되지 않는다. 회원이 비밀번호를 바꾸면 표시를 지운다. */
+const TMP_TTL = 24 * 3600000;
+const tmpUntil = async (env, id) => +(await getSetting(env, 'pwtmp:' + id)) || 0;
+const tmpClear = (env, id) => env.DB.prepare('DELETE FROM cp_settings WHERE k=?').bind('pwtmp:' + id).run();
+const TMP_CH = 'abcdefghjkmnpqrstuvwxyz', TMP_NUM = '23456789';   // 헷갈리는 글자(l·o·i·0·1) 제외
+const tmpPw = () => { const r = crypto.getRandomValues(new Uint8Array(10)); let s = ''; for (let i = 0; i < 10; i++) s += i % 2 ? TMP_NUM[r[i] % TMP_NUM.length] : TMP_CH[r[i] % TMP_CH.length]; return s; };
 async function me(env, req) { const id = await session(env, req, 'user'); return id ? env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(id).first() : null; }
 async function needMe(env, req) { const u = await me(env, req); if (!u) bad('로그인이 필요합니다.', 401); return u; }
 async function needAdmin(env, req) { if (!(await session(env, req, 'admin'))) bad('관리자 로그인이 필요합니다.', 401); }
@@ -112,7 +119,7 @@ const masked = (o) => ({ ...o, phone: maskPhone(o.phone), phone4: digits(o.phone
 async function boot(env, req) {
   const [c, u, cnt] = await Promise.all([content(env), me(env, req), env.DB.prepare("SELECT item_id, SUM(qty) n FROM cp_apps WHERE status!='취소' GROUP BY item_id").all()]);
   const counts = {}; (cnt.results || []).forEach((r) => (counts[r.item_id] = r.n));
-  return json({ content: c.saved, user: pubUser(u), counts });
+  return json({ content: c.saved, user: pubUser(u, u && (await tmpUntil(env, u.id))), counts });
 }
 async function signup(env, req, b) {
   const id = str(b.id, 20).toLowerCase();
@@ -139,18 +146,21 @@ async function signin(env, req, b) {
     bad(lock ? '비밀번호를 5번 틀려 15분 동안 로그인을 막았습니다.' : '아이디 또는 비밀번호가 맞지 않습니다.', 401);
   }
   await cleared(env, key);
+  const tmp = await tmpUntil(env, id);
+  if (tmp && tmp < Date.now()) bad('임시 비밀번호를 쓸 수 있는 기간(24시간)이 지났습니다. 관리사무소에 다시 요청해 주십시오.', 401);
   await env.DB.prepare('UPDATE cp_users SET last_login=? WHERE id=?').bind(Date.now(), id).run();
   const tok = await newSession(env, 'user', id, USER_TTL);
-  return json({ user: pubUser(u) }, 200, { 'set-cookie': setCookie('cp_s', tok) });
+  return json({ user: pubUser(u, tmp) }, 200, { 'set-cookie': setCookie('cp_s', tok) });
 }
 async function updateMe(env, req, b) {
   const u = await needMe(env, req), p = person(b);
   if (b.password) {
     if (String(b.password).length < 8) bad('비밀번호는 8자 이상으로 정해 주십시오.');
     await env.DB.prepare('UPDATE cp_users SET pw=? WHERE id=?').bind(await hashPw(String(b.password)), u.id).run();
+    await tmpClear(env, u.id);
   }
   await env.DB.prepare('UPDATE cp_users SET name=?, dong=?, ho=?, phone=?, birth=? WHERE id=?').bind(p.name, p.dong, p.ho, p.phone, p.birth, u.id).run();
-  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(u.id).first()) });
+  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(u.id).first(), await tmpUntil(env, u.id)) });
 }
 async function withdraw(env, req, b) {
   const u = await needMe(env, req);
@@ -266,8 +276,18 @@ async function adminRemove(env, req, b) {
 async function adminRemoveUser(env, req, b) {
   const id = str(b.id, 20);
   await env.DB.batch([env.DB.prepare('DELETE FROM cp_sessions WHERE kind=? AND subject=?').bind('user', id), env.DB.prepare(GONE).bind(id), env.DB.prepare('DELETE FROM cp_users WHERE id=?').bind(id)]);
+  await tmpClear(env, id);
   await log(env, req, '회원 삭제', `회원 ${id}`);
   return json({ ok: true });
+}
+async function adminResetUserPw(env, req, b) {   // 임시 비밀번호는 이 응답에서 한 번만 보여 준다 (저장은 되돌릴 수 없는 값으로만)
+  const id = str(b.id, 20), u = await env.DB.prepare('SELECT id, name FROM cp_users WHERE id=?').bind(id).first();
+  if (!u) bad('없는 회원입니다.', 404);
+  const pw = tmpPw(), until = Date.now() + TMP_TTL;
+  await env.DB.batch([env.DB.prepare('UPDATE cp_users SET pw=? WHERE id=?').bind(await hashPw(pw), id), env.DB.prepare('DELETE FROM cp_sessions WHERE kind=? AND subject=?').bind('user', id)]);
+  await putSetting(env, 'pwtmp:' + id, String(until));
+  await log(env, req, '임시 비밀번호 발급', `회원 ${id} (${u.name})`);
+  return json({ password: pw, until: stamp(until) });
 }
 async function adminContent(env, req, b) {
   const c = b.content || {};
@@ -528,6 +548,7 @@ const ADMIN = {
   'POST /api/admin/status': adminStatus,
   'POST /api/admin/remove': adminRemove,
   'POST /api/admin/remove-user': adminRemoveUser,
+  'POST /api/admin/reset-user-pw': adminResetUserPw,
   'POST /api/admin/content': adminContent,
   'POST /api/admin/hero-image': adminHeroImage,
   'POST /api/admin/password': adminPassword,
