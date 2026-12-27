@@ -20,8 +20,10 @@ CP.ready.then(function () {
     list: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="10" width="36" height="46" rx="4"/><path d="M23 23h18M23 33h18M23 43h10"/></svg>'
   };
   /* 시설 사진 (이용권에 따로 올린 사진이 없으면 시설별 기본 사진) */
+  /* 화면에 그대로 들어가는 분류 값은 정해 둔 것만 쓴다 (저장된 값이 이상해도 화면에 끼어들지 못하게) */
+  var KIND_OK = function (k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(IC, k); };
   var PH = { gym: 'img/photo-gym.jpg', study: 'img/photo-study.jpg', golf: 'img/photo-golf.jpg', locker: 'img/photo-locker2.jpg' };
-  function art(kind, photo) { photo = photo || PH[kind]; return photo ? '<div class="art ph-' + kind + '" style="background-image:url(\'' + esc(photo) + '\')"></div>' : '<div class="art ' + kind + '">' + (IC[kind] || '') + '</div>'; }
+  function art(kind, photo) { if (!KIND_OK(kind)) kind = 'list'; if (photo && !/^(img\/[A-Za-z0-9._-]+|api\/img\?id=[a-f0-9]{16})$/.test(String(photo))) photo = ''; photo = photo || PH[kind]; return photo ? '<div class="art ph-' + kind + '" style="background-image:url(\'' + esc(photo) + '\')"></div>' : '<div class="art ' + kind + '">' + (IC[kind] || '') + '</div>'; }
   function tags(i) { var p = pct(i); return '<div class="tags">' + (i.soldout ? '<span class="badge out">마감</span>' : '') + (p ? '<span class="badge sale">' + p + '%</span>' : '') + '</div>'; }
   function priceHtml(i) { var p = pct(i); return '<div class="pr num">' + (p ? '<em>' + p + '%</em>' : '') + won(i.price) + (p ? '<del>' + won(i.listPrice) + '</del>' : '') + '</div>'; }
   function card(i, row) {
@@ -43,7 +45,7 @@ CP.ready.then(function () {
     d.innerHTML = nav + (ME ? '<a href="mypage.html">마이페이지 · 신청내역</a><a href="#" data-lo>로그아웃</a>' : '<a href="login.html">로그인</a><a href="join.html">회원가입</a>') + '<a href="index.html#guide">이용 안내</a>';
     document.body.prepend(d); document.body.prepend(h);
     $('mbtn').onclick = function () { d.classList.toggle('on'); };
-    document.querySelectorAll('[data-lo]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); CP.signout().then(function () { location.href = 'index.html'; }); }; });
+    document.querySelectorAll('[data-lo]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); try { sessionStorage.removeItem('cp_last'); } catch (e2) {} CP.signout().then(function () { location.href = 'index.html'; }); }; });
     var f = document.createElement('footer'); f.className = 'ft';
     f.innerHTML = '<div class="wrap"><div class="links"><a href="index.html#guide">이용 안내</a><a href="index.html#faq">자주 묻는 질문</a><a href="mypage.html">마이페이지</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="admin.html">관리자</a></div>' +
       '<p><b>' + esc(S.name) + '</b>' + (S.phone ? ' · 문의 ' + esc(S.phone) : '') + '</p>' + (S.bizInfo ? '<p>' + esc(S.bizInfo) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(S.name) + '</p></div>';
@@ -116,7 +118,7 @@ CP.ready.then(function () {
     var c = cat(i.cat) || {}, p = pct(i), max = Math.max(1, +i.max || 1), n = 1;
     document.title = i.name + ' | ' + S.name; document.body.classList.add('has-bar');
     var others = shown().filter(function (x) { return x.cat === i.cat && x.id !== i.id; }).slice(0, 4);
-    el.innerHTML = '<div class="wrap"><div class="crumb"><a href="index.html">홈</a> › <a href="list.html?cat=' + i.cat + '">' + esc(c.name || '') + '</a></div>' +
+    el.innerHTML = '<div class="wrap"><div class="crumb"><a href="index.html">홈</a> › <a href="list.html?cat=' + encodeURIComponent(String(i.cat)) + '">' + esc(c.name || '') + '</a></div>' +
       '<div class="detail"><div class="ph">' + art(i.cat, i.photo) + tags(i) + '</div><div class="buy"><span class="chip">' + esc(c.short || '') + '</span><h1>' + esc(i.name) + '</h1><p class="sum">' + esc(i.sum || '') + '</p>' +
       '<div class="price num">' + (p ? '<em>' + p + '%</em>' : '') + won(i.price) + (p ? '<del>' + won(i.listPrice) + '</del>' : '') + '</div>' +
       '<dl class="kv"><div><dt>이용기간</dt><dd>' + esc(i.period || '-') + '</dd></div><div><dt>신청 수량</dt><dd>한 분당 최대 ' + max + '장</dd></div><div><dt>요금 납부</dt><dd>신청 확정 뒤 안내 (온라인 결제 없음)</dd></div>' +
@@ -203,7 +205,7 @@ CP.ready.then(function () {
 
   /* ---------- 신청 완료 ---------- */
   P.done = function (el) {
-    shell(''); var r = null; try { r = JSON.parse(sessionStorage.getItem('cp_last')); } catch (e) {}
+    shell(''); var r = null; try { r = CP.user() ? JSON.parse(sessionStorage.getItem('cp_last')) : null; if (!CP.user()) sessionStorage.removeItem('cp_last'); } catch (e) {}   // 로그인한 본인에게만 보여 준다
     el.innerHTML = '<div class="wrap"><div class="form-wrap"><div class="done"><div class="ic">✓</div><h1>신청이 접수되었습니다</h1><p>관리자가 확인한 뒤 확정해 드립니다. 요금 납부는 확정 뒤 안내해 드립니다.</p></div>' +
       (r ? '<div class="box"><dl class="kv" style="border-top:0"><div><dt>신청번호</dt><dd class="num">' + esc(r.no) + '</dd></div><div><dt>이용권</dt><dd>' + esc(r.itemName) + '</dd></div><div><dt>이용기간</dt><dd>' + esc(r.period || '-') + '</dd></div><div><dt>이용자</dt><dd>' + esc(r.name) + ' · ' + esc(r.dong) + '동 ' + esc(r.ho) + '호</dd></div><div style="border-bottom:0"><dt>신청 금액</dt><dd class="num"><b>' + won(r.amount) + '</b></dd></div></dl></div>' : '') +
       '<div class="row2"><a class="btn" href="list.html">다른 이용권 보기</a><a class="btn dark" href="mypage.html">신청내역 보기</a></div></div></div>';
@@ -296,6 +298,7 @@ CP.ready.then(function () {
         '<div class="row2"><div class="f"><label>동</label><input name="dong" value="' + esc(u.dong) + '" maxlength="6"></div><div class="f"><label>호</label><input name="ho" value="' + esc(u.ho) + '" maxlength="6"></div></div>' +
         '<div class="f"><label>연락처</label><input name="phone" value="' + esc(u.phone) + '" maxlength="13"></div><div class="f"><label>생년월일</label><input name="birth" value="' + esc(u.birth || '') + '" maxlength="8"></div>' +
         '<div class="f"><label>새 비밀번호</label><input name="pw" type="password" autocomplete="new-password" placeholder="' + (u.mustChange ? '새 비밀번호 (8자 이상)' : '바꿀 때만 입력 (8자 이상)') + '"></div>' +
+        (u.mustChange ? '' : '<div class="f"><label>지금 비밀번호</label><input name="cur" type="password" autocomplete="current-password" placeholder="비밀번호를 바꿀 때만 입력"></div>') +
         '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">내 정보 저장</button></form>' +
         '<div class="box wd"><h2>회원 탈퇴</h2><p class="note">탈퇴하면 회원 정보가 바로 삭제되고 되돌릴 수 없습니다. 이미 접수된 이용권 신청 내역은 관리비 정산을 위해 관리자에게 남습니다. 이용 중인 이용권이 있으면 먼저 취소를 요청해 주십시오.</p>' +
         '<div class="f"><label>비밀번호 확인</label><input id="wdpw" type="password" autocomplete="current-password"></div><p id="wderr" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn full" id="wdbtn" type="button">탈퇴하기</button></div>';
@@ -303,13 +306,14 @@ CP.ready.then(function () {
       $('wdbtn').onclick = function () {
         var b = this; if (!$('wdpw').value) { $('wderr').textContent = '비밀번호를 입력해 주십시오.'; return; }
         if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 탈퇴합니다'; setTimeout(function () { delete b.dataset.arm; b.textContent = '탈퇴하기'; }, 4000); return; }
-        CP.withdraw($('wdpw').value).then(function () { location.href = 'index.html'; }).catch(function (e2) { $('wderr').textContent = e2.message; });
+        CP.withdraw($('wdpw').value).then(function () { try { sessionStorage.removeItem('cp_last'); } catch (e3) {} location.href = 'index.html'; }).catch(function (e2) { $('wderr').textContent = e2.message; });
       };
       f.onsubmit = function (e) {
         e.preventDefault(); var v = function (k) { return f[k].value.trim(); };
         if (!v('name') || !v('dong') || !v('ho') || v('phone').replace(/\D/g, '').length < 10) { $('err').textContent = '이름, 동·호수, 연락처를 정확히 적어 주십시오.'; return; }
-        CP.updateMe({ name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), password: f.pw.value })
-          .then(function (nu) { toast('내 정보를 저장했습니다.'); $('err').textContent = ''; f.pw.value = ''; if (u.mustChange && !(nu && nu.mustChange)) info(); }).catch(function (e2) { $('err').textContent = e2.message; });
+        if (f.pw.value && f.cur && !f.cur.value) { $('err').textContent = '비밀번호를 바꾸려면 지금 비밀번호도 적어 주십시오.'; return; }
+        CP.updateMe({ name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), password: f.pw.value, current: f.cur ? f.cur.value : '' })
+          .then(function (nu) { toast('내 정보를 저장했습니다.'); $('err').textContent = ''; f.pw.value = ''; if (f.cur) f.cur.value = ''; if (u.mustChange && !(nu && nu.mustChange)) info(); }).catch(function (e2) { $('err').textContent = e2.message; });
       };
     }
     el.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { el.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('on', t === b); }); (b.dataset.t === 'o' ? orders : info)(); }; });

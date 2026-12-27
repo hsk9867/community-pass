@@ -30,6 +30,7 @@ async function pbkdf2(pw, salt, iter) {
   const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unhex(salt), iterations: iter }, key, 256));
 }
+const DUMMY_PW = 'pbkdf2$100000$00000000000000000000000000000000$' + '0'.repeat(64);
 async function hashPw(pw) { const salt = rand(16), it = 100000; return `pbkdf2$${it}$${salt}$${await pbkdf2(pw, salt, it)}`; }
 async function checkPw(pw, stored) {
   const [k, it, salt, h] = String(stored || '').split('$');
@@ -48,6 +49,8 @@ const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const maskPhone = (p) => { const d = digits(p); return d.length >= 10 ? d.slice(0, 3) + '-****-' + d.slice(-4) : '****'; };
 const maskBirth = (b) => (b ? String(b).slice(0, 4) + '****' : '');
 const ipOf = (req) => req.headers.get('cf-connecting-ip') || '';
+// 잠금·횟수 제한에 쓰는 주소: IPv6 는 앞 64비트만 본다 (한 회선이 뒷자리를 바꿔 가며 잠금을 피하지 못하게)
+const ipKey = (req) => { const ip = ipOf(req); if (!ip.includes(':')) return ip; const [a, b = ''] = ip.split('::'); const h = a ? a.split(':') : [], t = b ? b.split(':') : []; const full = ip.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h; return full.slice(0, 4).join(':') + '::/64'; };
 
 function cookies(req) { const o = {}; (req.headers.get('cookie') || '').split(/;\s*/).forEach((p) => { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = p.slice(i + 1); }); return o; }
 const setCookie = (name, val, strict) => `${name}=${val}; Path=/; HttpOnly; Secure; SameSite=${strict ? 'Strict' : 'Lax'}`;   // Max-Age 없음 → 브라우저를 닫으면 지워짐
@@ -74,6 +77,15 @@ async function failed(env, key, limit, lockMs) {
   return n >= limit;
 }
 const cleared = (env, key) => env.DB.prepare('DELETE FROM cp_login_fail WHERE k=?').bind(key).run();
+/* 횟수 제한: 정해진 시간 안에 limit 번까지만. (cp_login_fail 을 같이 쓴다 — n=횟수, until=이 구간이 끝나는 시각) */
+async function rate(env, key, limit, windowMs) {
+  const now = Date.now(), r = await env.DB.prepare('SELECT n, until FROM cp_login_fail WHERE k=?').bind(key).first();
+  const fresh = !r || r.until <= now, n = fresh ? 1 : r.n + 1, until = fresh ? now + windowMs : r.until;
+  await env.DB.prepare('INSERT INTO cp_login_fail(k,n,until) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET n=?, until=?').bind(key, n, until, n, until).run();
+  if (n > limit) bad(`요청이 너무 많습니다. ${Math.max(1, Math.ceil((until - now) / 60000))}분 뒤에 다시 시도해 주십시오.`, 429);
+}
+/* 주소를 바꿔 가며 비밀번호를 맞혀 보는 것 막기: 주소와 상관없이 한 대상(회원 아이디·관리자)에 실패가 쌓이면 잠시 막는다 */
+const WIDE = { user: [20, 15 * 60000], admin: [50, 15 * 60000] };
 
 /* ---------- 세션 ---------- */
 async function newSession(env, kind, subject, ttl) {
@@ -127,25 +139,28 @@ async function signup(env, req, b) {
   if (String(b.password || '').length < 8) bad('비밀번호는 8자 이상으로 정해 주십시오.');
   if (!b.agree) bad('필수 약관에 모두 동의해 주십시오.');
   const p = person(b);
-  await locked(env, 'join:' + ipOf(req));
+  await locked(env, 'join:' + ipKey(req));
+  await rate(env, 'r:join:' + ipKey(req), 20, 3600000);   // 가입 시도(아이디·이름+연락처 확인 포함)는 한 곳에서 1시간에 20번까지
   if (await env.DB.prepare('SELECT 1 FROM cp_users WHERE id=?').bind(id).first()) bad('이미 사용 중인 아이디입니다.');
   const all = await env.DB.prepare('SELECT phone FROM cp_users WHERE name=?').bind(p.name).all();
   if ((all.results || []).some((u) => digits(u.phone) === digits(p.phone))) bad('같은 이름과 연락처로 가입한 회원이 있습니다. 로그인해 주십시오.');
-  await failed(env, 'join:' + ipOf(req), 30, 3600000);   // 한 곳에서 30명 넘게 가입하면 잠시 막음
+  await failed(env, 'join:' + ipKey(req), 30, 3600000);   // 한 곳에서 30명 넘게 가입하면 잠시 막음
   const now = Date.now();
   await env.DB.prepare('INSERT INTO cp_users(id,pw,name,dong,ho,phone,birth,joined_at,last_login) VALUES(?,?,?,?,?,?,?,?,?)').bind(id, await hashPw(String(b.password)), p.name, p.dong, p.ho, p.phone, p.birth, now, now).run();
   const tok = await newSession(env, 'user', id, USER_TTL);
   return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(id).first()) }, 200, { 'set-cookie': setCookie('cp_s', tok) });
 }
 async function signin(env, req, b) {
-  const id = str(b.id, 20).toLowerCase(), key = 'u:' + id + ':' + ipOf(req);
-  await locked(env, key);
+  const id = str(b.id, 20).toLowerCase(), key = 'u:' + id + ':' + ipKey(req), wide = 'uw:' + id;
+  await locked(env, key); await locked(env, wide);
   const u = await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(id).first();
-  if (!u || !(await checkPw(b.password, u.pw))) {
+  // 없는 아이디도 같은 계산을 해서 걸리는 시간으로 아이디가 있는지 알 수 없게 한다
+  if (!(await checkPw(b.password, u ? u.pw : DUMMY_PW)) || !u) {
     const lock = await failed(env, key, 5, 15 * 60000);
+    if (u) await failed(env, wide, ...WIDE.user);
     bad(lock ? '비밀번호를 5번 틀려 15분 동안 로그인을 막았습니다.' : '아이디 또는 비밀번호가 맞지 않습니다.', 401);
   }
-  await cleared(env, key);
+  await cleared(env, key); await cleared(env, wide);
   const tmp = await tmpUntil(env, id);
   if (tmp && tmp < Date.now()) bad('임시 비밀번호를 쓸 수 있는 기간(24시간)이 지났습니다. 관리사무소에 다시 요청해 주십시오.', 401);
   await env.DB.prepare('UPDATE cp_users SET last_login=? WHERE id=?').bind(Date.now(), id).run();
@@ -154,13 +169,25 @@ async function signin(env, req, b) {
 }
 async function updateMe(env, req, b) {
   const u = await needMe(env, req), p = person(b);
+  let head = {};
   if (b.password) {
     if (String(b.password).length < 8) bad('비밀번호는 8자 이상으로 정해 주십시오.');
-    await env.DB.prepare('UPDATE cp_users SET pw=? WHERE id=?').bind(await hashPw(String(b.password)), u.id).run();
+    // 지금 비밀번호를 알아야 바꿀 수 있다 (임시 비밀번호로 막 들어온 회원은 방금 그 비밀번호로 로그인했으므로 묻지 않는다)
+    if (!(await tmpUntil(env, u.id))) {
+      const key = 'pw:' + u.id;
+      await locked(env, key);
+      if (!(await checkPw(b.current, u.pw))) { await failed(env, key, 5, 15 * 60000); bad('지금 비밀번호가 맞지 않습니다.', 403); }
+      await cleared(env, key);
+    }
+    await env.DB.batch([
+      env.DB.prepare('UPDATE cp_users SET pw=? WHERE id=?').bind(await hashPw(String(b.password)), u.id),
+      env.DB.prepare('DELETE FROM cp_sessions WHERE kind=? AND subject=?').bind('user', u.id),   // 다른 기기에 열려 있던 로그인도 모두 끊는다
+    ]);
     await tmpClear(env, u.id);
+    head = { 'set-cookie': setCookie('cp_s', await newSession(env, 'user', u.id, USER_TTL)) };
   }
   await env.DB.prepare('UPDATE cp_users SET name=?, dong=?, ho=?, phone=?, birth=? WHERE id=?').bind(p.name, p.dong, p.ho, p.phone, p.birth, u.id).run();
-  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(u.id).first(), await tmpUntil(env, u.id)) });
+  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(u.id).first(), await tmpUntil(env, u.id)) }, 200, head);
 }
 async function withdraw(env, req, b) {
   const u = await needMe(env, req);
@@ -216,16 +243,16 @@ async function adminPwHash(env) {
   const nh = await hashPw(env.ADMIN_PASSWORD); await putSetting(env, 'admin_pw', nh); return nh;
 }
 async function adminLogin(env, req, b) {
-  const key = 'admin:' + ipOf(req);
-  await locked(env, key);
+  const key = 'admin:' + ipKey(req), wide = 'adminw';
+  await locked(env, key); await locked(env, wide);
   const h = await adminPwHash(env);
   if (!h) bad('관리자 비밀번호가 아직 정해지지 않았습니다. 본사에 문의해 주십시오.', 503);
   if (!(await checkPw(b.password, h))) {
-    const lock = await failed(env, key, 5, 30 * 60000);
+    const lock = await failed(env, key, 5, 30 * 60000); await failed(env, wide, ...WIDE.admin);
     await log(env, req, '로그인 실패', lock ? '5회 실패로 30분 잠금' : '');
     bad(lock ? '비밀번호를 5번 틀려 30분 동안 로그인을 막았습니다.' : '비밀번호가 맞지 않습니다.', 401);
   }
-  await cleared(env, key);
+  await cleared(env, key); await cleared(env, wide);
   await log(env, req, '로그인');
   const tok = await newSession(env, 'admin', 'admin', ADMIN_TTL);
   return json({ ok: true }, 200, { 'set-cookie': setCookie('cp_a', tok, true) });
@@ -310,15 +337,27 @@ async function adminContent(env, req, b) {
     if (ids.some((id) => !have.includes(id)) || new Set(ids).size !== ids.length) bad('카드뉴스 사진을 찾지 못했습니다. 사진을 다시 올려 주세요.');
     hero = { text: c.hero.text !== false, slides: ids };
   }
+  if (!Array.isArray(c.items)) bad('이용권 목록이 비어 있습니다.');
+  if (c.items.length > 300) bad('이용권이 너무 많습니다.');
+  const seen = new Set();
+  for (const i of c.items) {   // 화면에 그대로 쓰이는 값(번호·분류·사진 주소)은 정해진 모양만 받는다
+    if (!i || typeof i !== 'object' || Array.isArray(i)) bad('이용권 내용이 올바르지 않습니다.');
+    if (typeof i.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(i.id) || seen.has(i.id)) bad('이용권 번호가 올바르지 않습니다.');
+    seen.add(i.id);
+    if (!D.cats.some((x) => x.id === i.cat)) bad('이용권 분류가 올바르지 않습니다.');
+    if (i.photo != null && i.photo !== '' && !PHOTO_OK.test(String(i.photo))) bad('이용권 사진 주소가 올바르지 않습니다.');
+    for (const k of ['name', 'sum', 'period', 'desc']) if (i[k] != null && typeof i[k] !== 'string') bad('이용권 내용이 올바르지 않습니다.');
+    for (const k of ['price', 'listPrice', 'max']) if (i[k] != null && !Number.isFinite(+i[k])) bad('이용권 금액·수량은 숫자로 적어 주세요.');
+  }
   const s = JSON.stringify({ site: c.site, items: c.items, notice: c.notice, refund: c.refund, faqs: c.faqs, quick, hero });
   if (s.length > 200000) bad('내용이 너무 깁니다.');
-  if (!Array.isArray(c.items)) bad('이용권 목록이 비어 있습니다.');
   await putSetting(env, 'content', s);
   for (const id of have) if (!hero || !hero.slides.includes(id)) await env.DB.prepare('DELETE FROM cp_settings WHERE k=?').bind('hero:' + id).run();   // 안 쓰는 사진 지우기
   await log(env, req, '설정·이용권 저장');
   return json({ ok: true });
 }
 /* 카드뉴스 사진 올리기: 브라우저가 줄여서 보낸 JPEG·PNG·WebP 를 이 단지 설정에 넣어 둔다 (설정 저장 때 안 쓰는 것은 지움) */
+const PHOTO_OK = /^(img\/[A-Za-z0-9._-]+|api\/img\?id=[a-f0-9]{16})$/;   // 이용권 사진: 이 사이트 안의 사진만
 const IMG_MAGIC = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] };
 async function adminHeroImage(env, req, b) {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(b.data || ''));
@@ -370,7 +409,7 @@ async function superPwHash(h) {
    한 번 정하면 닫히고, 그 뒤로는 로그인한 사람만 바꿀 수 있다. */
 const setupOpen = async (h) => !(await superPwHash(h)) && Date.now() < (Date.parse(h.SUPER_SETUP_UNTIL || '') || 0);
 async function superSetup(h, req, b) {
-  const key = 'susetup:' + ipOf(req);
+  const key = 'susetup:' + ipKey(req);
   await locked(h, key);
   if (!(await setupOpen(h))) bad('지금은 첫 비밀번호를 정할 수 없습니다. 이미 정해졌거나 정할 수 있는 기간이 지났습니다.', 403);
   const n = String(b.next || '');
@@ -380,16 +419,16 @@ async function superSetup(h, req, b) {
   return json({ ok: true }, 200, { 'set-cookie': setCookie('cp_h', await newSession(h, 'super', 'super', ADMIN_TTL), true) });
 }
 async function superLogin(h, req, b) {
-  const key = 'super:' + ipOf(req);
-  await locked(h, key);
+  const key = 'super:' + ipKey(req), wide = 'superw';
+  await locked(h, key); await locked(h, wide);
   const hash = await superPwHash(h);
   if (!hash) bad('본사 통합관리자 비밀번호가 아직 정해지지 않았습니다.', 503);
   if (!(await checkPw(b.password, hash))) {
-    const lock = await failed(h, key, 5, 30 * 60000);
+    const lock = await failed(h, key, 5, 30 * 60000); await failed(h, wide, ...WIDE.admin);
     await log(h, req, '로그인 실패', lock ? '5회 실패로 30분 잠금' : '');
     bad(lock ? '비밀번호를 5번 틀려 30분 동안 로그인을 막았습니다.' : '비밀번호가 맞지 않습니다.', 401);
   }
-  await cleared(h, key);
+  await cleared(h, key); await cleared(h, wide);
   await log(h, req, '로그인');
   return json({ ok: true }, 200, { 'set-cookie': setCookie('cp_h', await newSession(h, 'super', 'super', ADMIN_TTL), true) });
 }
@@ -525,7 +564,7 @@ async function purge(env) {
 const ROUTES = {
   'GET /api/boot': boot,
   'GET /api/img': heroImage,
-  'GET /api/id-taken': async (env, req, b, url) => json({ taken: !!(await env.DB.prepare('SELECT 1 FROM cp_users WHERE id=?').bind(str(url.searchParams.get('id'), 20).toLowerCase()).first()) }),
+  'GET /api/id-taken': async (env, req, b, url) => (await rate(env, 'r:id:' + ipKey(req), 30, 10 * 60000), json({ taken: !!(await env.DB.prepare('SELECT 1 FROM cp_users WHERE id=?').bind(str(url.searchParams.get('id'), 20).toLowerCase()).first()) })),
   'POST /api/signup': signup,
   'POST /api/signin': signin,
   'POST /api/signout': async (env, req) => { await endSession(env, req, 'user'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_s') }); },

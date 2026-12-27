@@ -82,7 +82,7 @@
       if (sub === null) return;
       api('POST', 'subdomain', { site: u.dataset.sub, sub: sub }).then(function (r) { toast(r.host ? '주소를 ' + r.host + ' 로 정했습니다.' : '정한 주소를 없앴습니다.'); draw(); }, fail);
     }
-    if (e) { var w = window.open('', '_blank'); api('POST', 'enter', { site: e.dataset.enter }).then(function (r) { if (w) w.location = r.url; else location.href = r.url; }, function (x) { if (w) w.close(); fail(x); }); }
+    if (e) { var w = window.open('', '_blank'); api('POST', 'enter', { site: e.dataset.enter }).then(function (r) { if (w) { try { w.opener = null; } catch (e9) {} w.location = r.url; } else location.href = r.url; }, function (x) { if (w) w.close(); fail(x); }); }
     if (p) {
       var next = prompt(p.dataset.name + ' 관리자가 쓸 새 비밀번호 (영문과 숫자를 섞어 10자 이상)'); if (!next) return;
       if (next !== prompt('한 번 더 적어 주세요')) { toast('두 번 적은 비밀번호가 다릅니다.'); return; }

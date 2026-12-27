@@ -6,7 +6,9 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 globalThis.crypto ??= crypto.webcrypto;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
-const SEC = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'strict-transport-security': 'max-age=31536000' };
+const SEC = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'strict-transport-security': 'max-age=31536000',
+  // 이 사이트의 스크립트만 실행 (화면에 끼어든 스크립트는 브라우저가 막는다). 엑셀 내려받기용 스크립트와 글꼴만 바깥 주소 허용
+  'content-security-policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" };
 const HIDDEN = /^\/(admin|super)(\.html)?$/;   // 검색에 안 나오고 저장도 안 되게 (_headers 와 같은 규칙)
 
 /* 주소 → 내보낼 파일. 허용한 곳의 파일만, 위쪽 폴더로 빠져나가지 못하게 */
