@@ -47,7 +47,7 @@
     /* ---------- 신청 ---------- */
     apply: function (rec) { return api('POST', 'apply', rec); },
     myApps: function () { return api('GET', 'my-apps'); },
-    requestCancel: function (no) { return api('POST', 'cancel', { no: no }); },
+    requestCancel: function (no, want, reason) { return api('POST', 'cancel', { no: no, want: want || '', reason: reason || '' }); },
 
     /* ---------- 관리자 (모든 확인은 서버에서) ---------- */
     adminCheck: function () { return api('GET', 'admin/me').then(function () { return true; }, function () { return false; }); },

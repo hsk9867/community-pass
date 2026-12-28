@@ -124,6 +124,18 @@ function person(b, partial) {
   if (o.birth && !/^(19|20)\d{6}$/.test(o.birth)) bad('생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)');
   return o;
 }
+const ymd = (ms) => { const d = kst(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; };
+/* 최초 가입 유지 기간: 그 시설에 처음 신청한 날부터 N개월이 지나야 해지 신청을 받는다 (N 은 단지 설정, 0 이면 제한 없음) */
+const keepMonths = (c) => { const n = Math.floor(+(((c.saved && c.saved.site) || D.site || {}).keepMonths) || 0); return n > 0 ? Math.min(n, 36) : 0; };
+function plusMonths(ms, n) {   // 한국 날짜로 n개월 뒤 0시 (말일이 없는 달은 그 달 말일)
+  const d = kst(ms), y = d.getUTCFullYear(), m = d.getUTCMonth() + n, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return Date.UTC(y, m, Math.min(d.getUTCDate(), last)) - 9 * 3600000;
+}
+async function firstJoins(env, uid) {
+  const r = await env.DB.prepare('SELECT cat, MIN(created_at) t FROM cp_apps WHERE user_id=? GROUP BY cat').bind(uid).all();
+  const m = {}; (r.results || []).forEach((x) => (m[x.cat] = +x.t)); return m;
+}
+const cancelFrom = (first, cat, months, now) => { if (!months || !first[cat]) return ''; const t = plusMonths(first[cat], months); return now < t ? ymd(t) : ''; };
 const pubApp = (a) => ({ no: a.no, userId: a.user_id, itemId: a.item_id, itemName: a.item_name, cat: a.cat, catName: a.cat_name, period: a.period, price: a.price, qty: a.qty, amount: a.amount, name: a.name, dong: a.dong, ho: a.ho, phone: a.phone, birth: a.birth, memo: a.memo, status: a.status, createdAt: stamp(a.created_at) });
 const masked = (o) => ({ ...o, phone: maskPhone(o.phone), phone4: digits(o.phone).slice(-4), birth: maskBirth(o.birth), masked: true });
 
@@ -226,12 +238,19 @@ async function apply(env, req, b) {
 }
 async function myApps(env, req) {
   const u = await me(env, req); if (!u) return json([]);
-  const r = await env.DB.prepare('SELECT * FROM cp_apps WHERE user_id=? ORDER BY created_at DESC').bind(u.id).all();
-  return json((r.results || []).map(pubApp));
+  const [r, first, c] = await Promise.all([env.DB.prepare('SELECT * FROM cp_apps WHERE user_id=? ORDER BY created_at DESC').bind(u.id).all(), firstJoins(env, u.id), content(env)]);
+  const months = keepMonths(c), now = Date.now();
+  return json((r.results || []).map((a) => ({ ...pubApp(a), cancelFrom: a.status === '신청' || a.status === '확정' ? cancelFrom(first, a.cat, months, now) : '' })));
 }
 async function cancel(env, req, b) {
   const u = await needMe(env, req);
-  await env.DB.prepare("UPDATE cp_apps SET status='취소요청' WHERE no=? AND user_id=? AND status IN ('신청','확정')").bind(str(b.no, 20), u.id).run();
+  const a = await env.DB.prepare("SELECT * FROM cp_apps WHERE no=? AND user_id=? AND status IN ('신청','확정')").bind(str(b.no, 20), u.id).first();
+  if (!a) return json({ ok: true });   // 남의 신청·이미 처리된 신청은 아무 일도 하지 않는다
+  const months = keepMonths(await content(env)), now = Date.now(), from = cancelFrom(await firstJoins(env, u.id), a.cat, months, now);
+  if (from) bad(`최초 가입 후 ${months}개월 동안은 해지 신청을 할 수 없습니다. ${from}부터 신청할 수 있습니다.`);
+  const want = /^\d{4}-\d{2}-\d{2}$/.test(String(b.want || '')) ? String(b.want) : '', reason = str(b.reason, 200);
+  const note = `[해지신청 ${ymd(now)}]` + (want ? ` 희망일 ${want}` : '') + (reason ? ` · 사유: ${reason}` : '');
+  await env.DB.prepare("UPDATE cp_apps SET status='취소요청', memo=? WHERE no=? AND user_id=? AND status IN ('신청','확정')").bind(((a.memo ? a.memo + '\n' : '') + note).slice(0, 700), a.no, u.id).run();
   return json({ ok: true });
 }
 
@@ -324,7 +343,7 @@ async function adminContent(env, req, b) {
     quick = c.quick.map((k) => {
       const label = str(k && k.label, 12), to = str(k && k.to, 40), art = str(k && k.art, 10), url = str(k && k.url, 300);
       if (!label) bad('이름이 비어 있는 바로가기 버튼이 있습니다.');
-      if (!(['list', 'mypage', 'guide', 'faq', 'url'].includes(to) || D.cats.some((x) => 'cat:' + x.id === to))) bad('바로가기 버튼이 가는 곳이 올바르지 않습니다.');
+      if (!(['list', 'mypage', 'cancel', 'guide', 'faq', 'url'].includes(to) || D.cats.some((x) => 'cat:' + x.id === to))) bad('바로가기 버튼이 가는 곳이 올바르지 않습니다.');
       if (to === 'url' && !/^https:\/\/[^\s"'<>]+$/.test(url)) bad('바로가기 버튼의 주소는 https:// 로 시작해야 합니다.');
       return { label, to, art: ['gym', 'study', 'golf', 'locker', 'list', 'sky'].includes(art) ? art : 'sky', ...(to === 'url' ? { url } : {}) };
     });

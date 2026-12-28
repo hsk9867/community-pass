@@ -21,8 +21,11 @@ CP.ready.then(function () {
   };
   /* 시설 사진 (이용권에 따로 올린 사진이 없으면 시설별 기본 사진) */
   /* 화면에 그대로 들어가는 분류 값은 정해 둔 것만 쓴다 (저장된 값이 이상해도 화면에 끼어들지 못하게) */
+  IC.glocker = IC.locker; IC.combo = IC.gym;
   var KIND_OK = function (k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(IC, k); };
-  var PH = { gym: 'img/photo-gym.jpg', study: 'img/photo-study.jpg', golf: 'img/photo-golf.jpg', locker: 'img/photo-locker2.jpg' };
+  var PH = { gym: 'img/photo-gym.jpg', study: 'img/photo-study.jpg', golf: 'img/photo-golf.jpg', locker: 'img/photo-locker2.jpg', glocker: 'img/photo-locker2.jpg', combo: 'img/photo-gym.jpg' };
+  /* 이용권이 하나도 없는 시설은 메뉴에서 뺀다 (단지마다 운영하는 시설이 다르다) */
+  var liveCats = function () { var l = C.cats.filter(function (c) { return shown().some(function (i) { return i.cat === c.id; }); }); return l.length ? l : C.cats; };
   function art(kind, photo) { if (!KIND_OK(kind)) kind = 'list'; if (photo && !/^(img\/[A-Za-z0-9._-]+|api\/img\?id=[a-f0-9]{16})$/.test(String(photo))) photo = ''; photo = photo || PH[kind]; return photo ? '<div class="art ph-' + kind + '" style="background-image:url(\'' + esc(photo) + '\')"></div>' : '<div class="art ' + kind + '">' + (IC[kind] || '') + '</div>'; }
   function tags(i) { var p = pct(i); return '<div class="tags">' + (i.soldout ? '<span class="badge out">마감</span>' : '') + (p ? '<span class="badge sale">' + p + '%</span>' : '') + '</div>'; }
   function priceHtml(i) { var p = pct(i); return '<div class="pr num">' + (p ? '<em>' + p + '%</em>' : '') + won(i.price) + (p ? '<del>' + won(i.listPrice) + '</del>' : '') + '</div>'; }
@@ -36,7 +39,7 @@ CP.ready.then(function () {
   var ME = CP.user();
   function needLogin(next) { location.replace('login.html?next=' + encodeURIComponent(next || (location.pathname.split('/').pop() + location.search))); }
   function shell(active) {
-    var nav = C.cats.map(function (c) { return '<a href="list.html?cat=' + c.id + '"' + (active === c.id ? ' class="on"' : '') + '>' + esc(c.name) + '</a>'; }).join('');
+    var nav = liveCats().map(function (c) { return '<a href="list.html?cat=' + c.id + '"' + (active === c.id ? ' class="on"' : '') + '>' + esc(c.name) + '</a>'; }).join('');
     var h = document.createElement('header'); h.className = 'hd';
     h.innerHTML = '<div class="wrap"><a class="logo" href="index.html"><span>' + esc(S.name) + '</span></a>' +
       '<div class="r">' + (ME ? '<a class="pill keep" href="mypage.html"><b style="font-weight:700;margin-right:3px">' + esc(ME.name) + '</b>님</a><button class="pill" data-lo>로그아웃</button>'
@@ -47,7 +50,7 @@ CP.ready.then(function () {
     $('mbtn').onclick = function () { d.classList.toggle('on'); };
     document.querySelectorAll('[data-lo]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); try { sessionStorage.removeItem('cp_last'); } catch (e2) {} CP.signout().then(function () { location.href = 'index.html'; }); }; });
     var f = document.createElement('footer'); f.className = 'ft';
-    f.innerHTML = '<div class="wrap"><div class="links"><a href="index.html#guide">이용 안내</a><a href="index.html#faq">자주 묻는 질문</a><a href="mypage.html">마이페이지</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="admin.html">관리자</a></div>' +
+    f.innerHTML = '<div class="wrap"><div class="links"><a href="index.html#guide">이용 안내</a><a href="index.html#faq">자주 묻는 질문</a><a href="mypage.html">마이페이지</a><a href="cancel.html">해지신청서</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="admin.html">관리자</a></div>' +
       '<p><b>' + esc(S.name) + '</b>' + (S.phone ? ' · 문의 ' + esc(S.phone) : '') + '</p>' + (S.bizInfo ? '<p>' + esc(S.bizInfo) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(S.name) + '</p></div>';
     document.body.appendChild(f);
     var fab = document.createElement('div'); fab.className = 'fab';
@@ -67,7 +70,7 @@ CP.ready.then(function () {
     var slides = (HS.length ? HS.map(function (id) { return 'api/img?id=' + id; }) : ['img/hero-2.jpg']).map(function (src, i) {
       return ['sky', S.tagline, S.name + '\n이용권 신청', S.openNote, 'list.html', '이용권 보러 가기', src, i === 0 && (!C.hero || C.hero.text !== false), HS.length > 0];
     });
-    var QTO = { list: 'list.html', mypage: 'mypage.html', guide: '#guide', faq: '#faq' };
+    var QTO = { list: 'list.html', mypage: 'mypage.html', cancel: 'cancel.html', guide: '#guide', faq: '#faq' };
     var quick = (C.quick || []).map(function (k) {
       var to = String(k.to || ''), href = to.indexOf('cat:') === 0 ? 'list.html?cat=' + encodeURIComponent(to.slice(4)) : to === 'url' ? (/^https:\/\/[^\s"'<>]+$/.test(k.url || '') ? k.url : '') : (QTO[to] || '');
       return href ? ['', k.label, href, IC[k.art] ? k.art : 'sky', to === 'url'] : null;
@@ -95,7 +98,7 @@ CP.ready.then(function () {
     var view = 'grid'; try { view = localStorage.getItem('cp_view') || 'grid'; } catch (e) {}
     document.title = (c ? c.name : '전체 이용권') + ' | ' + S.name;
     el.innerHTML = '<div class="wrap"><div class="page-h"><h1>' + esc(c ? c.name : '전체 이용권') + '</h1><p>' + esc(c ? c.desc : '시설별 이용권을 한눈에 보고 신청하세요.') + '</p></div>' +
-      '<div class="tabs"><a class="tab' + (c ? '' : ' on') + '" href="list.html">전체<small>' + shown().length + '</small></a>' + C.cats.map(function (k) { return '<a class="tab' + (k.id === cid ? ' on' : '') + '" href="list.html?cat=' + k.id + '">' + esc(k.short) + '<small>' + shown().filter(function (i) { return i.cat === k.id; }).length + '</small></a>'; }).join('') + '</div>' +
+      '<div class="tabs"><a class="tab' + (c ? '' : ' on') + '" href="list.html">전체<small>' + shown().length + '</small></a>' + liveCats().map(function (k) { return '<a class="tab' + (k.id === cid ? ' on' : '') + '" href="list.html?cat=' + k.id + '">' + esc(k.short) + '<small>' + shown().filter(function (i) { return i.cat === k.id; }).length + '</small></a>'; }).join('') + '</div>' +
       '<div class="tools"><span id="cnt"></span><select id="sort"><option value="">기본순</option><option value="low">낮은 가격순</option><option value="high">높은 가격순</option><option value="name">이름순</option></select>' +
       '<div class="vt"><button id="v-grid" aria-label="갤러리로 보기"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button><button id="v-row" aria-label="목록으로 보기"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="3" rx="1"/><rect x="1" y="6.5" width="14" height="3" rx="1"/><rect x="1" y="11" width="14" height="3" rx="1"/></svg></button></div></div><div id="out"></div></div>';
     function draw() {
@@ -270,6 +273,41 @@ CP.ready.then(function () {
     };
   };
 
+  /* ---------- 해지신청서 ---------- */
+  P.cancel = function (el) {
+    if (!ME) return needLogin();
+    shell('');
+    var pick = new URLSearchParams(location.search).get('no') || '', K = Math.floor(+S.keepMonths) || 0;
+    el.innerHTML = '<div class="wrap"><div class="form-wrap" style="max-width:640px"><div class="page-h" style="padding-top:0"><h1>해지신청서</h1><p><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p></div><div id="cf"></div></div></div>';
+    CP.myApps().then(function (l) {
+      var act = l.filter(function (a) { return a.status === '신청' || a.status === '확정'; }), sent = l.filter(function (a) { return a.status === '취소요청'; });
+      var open = act.filter(function (a) { return !a.cancelFrom; });
+      if (!open.some(function (a) { return a.no === pick; })) pick = open.length === 1 ? open[0].no : '';
+      var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      $('cf').innerHTML = (K ? '<p class="note" style="background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;color:#6b4e00;margin:0 0 14px">시설에 처음 가입하신 경우 가입일부터 <b>' + K + '개월</b>이 지난 뒤에 해지 신청을 하실 수 있습니다.</p>' : '') +
+        (sent.length ? '<div class="box" style="margin-bottom:14px"><h2 style="font-size:15px;margin-bottom:8px">접수된 해지 신청</h2>' + sent.map(function (a) { return '<p class="note" style="margin:4px 0">' + esc(a.itemName) + ' · 이용자 ' + esc(a.name) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span></p>'; }).join('') + '</div>' : '') +
+        (act.length ? '<form class="box" id="xf" novalidate><div class="f"><label>해지할 이용권</label>' + act.map(function (a) {
+          return '<label class="agree" style="align-items:flex-start' + (a.cancelFrom ? ';opacity:.55' : '') + '"><input type="radio" name="no" value="' + esc(a.no) + '"' + (a.cancelFrom ? ' disabled' : '') + (a.no === pick ? ' checked' : '') + '><span><b>' + esc(a.itemName) + '</b><br><small>이용자 ' + esc(a.name) + ' · 신청일 ' + esc(String(a.createdAt).slice(0, 10)) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span>' + (a.cancelFrom ? '<br><b>' + esc(a.cancelFrom) + '부터 해지 신청 가능</b>' : '') + '</small></span></label>';
+        }).join('') + '</div>' +
+          '<div class="f"><label>해지 희망일</label><input name="want" type="date" min="' + today + '"></div>' +
+          '<div class="f"><label>해지 사유</label><textarea name="reason" maxlength="200" placeholder="해지 사유를 적어 주십시오."></textarea></div>' +
+          '<label class="agree"><input type="checkbox" name="ok"><span>해지 신청 내용을 확인했으며, 관리자 확인 뒤 해지가 처리되는 것에 동의합니다. <b>(필수)</b></span></label>' +
+          '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark" type="submit"' + (open.length ? '' : ' disabled') + '>해지 신청하기</button></form>'
+          : '<div class="empty">해지할 수 있는 이용권이 없습니다.<br><a class="btn dark sm" href="mypage.html" style="margin-top:14px">신청내역 보기</a></div>');
+      var f = $('xf'); if (!f) return;
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var no = (f.querySelector('input[name="no"]:checked') || {}).value, want = f.want.value, reason = f.reason.value.trim(), err = $('err');
+        if (!no) return (err.textContent = '해지할 이용권을 선택해 주십시오.');
+        if (!want) return (err.textContent = '해지 희망일을 선택해 주십시오.');
+        if (!reason) return (err.textContent = '해지 사유를 적어 주십시오.');
+        if (!f.ok.checked) return (err.textContent = '확인 사항에 동의해 주십시오.');
+        err.textContent = '';
+        CP.requestCancel(no, want, reason).then(function () { toast('해지 신청을 접수했습니다.'); setTimeout(function () { location.href = 'mypage.html'; }, 900); }).catch(function (e2) { err.textContent = e2.message; });
+      };
+    });
+  };
+
   /* ---------- 마이페이지: 신청내역 + 내 정보 ---------- */
   P.mypage = function (el) {
     if (!ME) return needLogin('mypage.html');
@@ -282,14 +320,8 @@ CP.ready.then(function () {
         $('mp').innerHTML = l.length ? l.map(function (a) {
           var can = a.status === '신청' || a.status === '확정';
           return '<div class="ord"><div><small class="num">' + esc(a.createdAt) + ' · 신청번호 ' + esc(a.no) + '</small><h3>' + esc(a.itemName) + '</h3><small>이용자 ' + esc(a.name) + ' · ' + esc(a.period || '') + ' · ' + a.qty + '장 · <span class="num">' + won(a.amount) + '</span></small></div><span class="st ' + ST[a.status] + '">' + esc(a.status) + '</span>' +
-            (can ? '<div class="a"><button class="btn sm" data-no="' + esc(a.no) + '">취소 요청</button></div>' : '') + '</div>';
+            (can ? '<div class="a">' + (a.cancelFrom ? '<small class="num" style="color:var(--sub,#6b7280)">해지 신청은 ' + esc(a.cancelFrom) + '부터</small>' : '<a class="btn sm" href="cancel.html?no=' + encodeURIComponent(a.no) + '">해지 신청</a>') + '</div>' : '') + '</div>';
         }).join('') : '<div class="empty">아직 신청한 이용권이 없습니다.<br><a class="btn dark sm" href="list.html" style="margin-top:14px">이용권 보러 가기</a></div>';
-        $('mp').querySelectorAll('[data-no]').forEach(function (b) {
-          b.onclick = function () {
-            if (b.dataset.arm) { CP.requestCancel(b.dataset.no).then(function () { toast('취소 요청을 보냈습니다.'); orders(); }).catch(function (e2) { toast(e2.message); }); return; }
-            b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 취소 요청'; setTimeout(function () { delete b.dataset.arm; b.textContent = '취소 요청'; }, 3000);
-          };
-        });
       });
     }
     function info() {

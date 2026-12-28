@@ -63,7 +63,8 @@ img, svg { display: block; max-width: 100%; }
 .art.gym { background: linear-gradient(135deg, #1f2430 0%, #3b4459 55%, #6b7691 100%); color: #fff; }
 .art.study { background: linear-gradient(135deg, #e9dcc7 0%, #cdb48f 60%, #a98558 100%); color: #3a2a17; }
 .art.golf { background: linear-gradient(135deg, #cfe6c9 0%, #7fb77a 55%, #2f7a4c 100%); color: #0f3a22; }
-.art.locker { background: linear-gradient(135deg, #dfe6f2 0%, #a9b9d6 55%, #62779f 100%); color: #1a2740; }
+.art.locker, .art.glocker { background: linear-gradient(135deg, #dfe6f2 0%, #a9b9d6 55%, #62779f 100%); color: #1a2740; }
+.art.combo { background: linear-gradient(135deg, #1f2430 0%, #3b4459 55%, #6b7691 100%); color: #fff; }
 .art.sky { background: linear-gradient(160deg, #cfe3fb 0%, #e8f1fd 45%, #f7fafe 100%); color: #1b2b4a; }
 
 /* 첫 화면: 큰 슬라이드 + 바로가기 6칸 */

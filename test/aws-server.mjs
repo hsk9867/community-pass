@@ -19,3 +19,8 @@ if (process.env.PG) {
 const port = +process.argv[2] || 8799;
 await start({ db, port, hostHeader: 'x-site-host', trustCf: true, secureCookie: false, setupUntil: process.env.SETUP_UNTIL || '2000-01-01T00:00:00Z', env: { ADMIN_PASSWORD: 'local-test-1234', ...(process.env.NO_SUPER ? {} : { SUPER_PASSWORD: 'super-test-1234' }) } });
 console.log('http://localhost:' + port);
+/* 시험 전용: 신청일을 과거로 돌려 "6개월 뒤" 같은 날짜 규칙을 확인한다 (TEST_HOOK=1 일 때만, 내 PC 에서만 열림) */
+if (process.env.TEST_HOOK) {
+  const http = await import('node:http');
+  http.createServer(async (q, s) => { const days = +new URL(q.url, 'http://x').searchParams.get('days') || 0; await db.prepare('UPDATE cps_apps SET created_at = created_at - ?').bind(days * 86400000).run(); s.end('ok'); }).listen(port + 1000, '127.0.0.1');
+}

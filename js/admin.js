@@ -162,7 +162,7 @@ CP.ready.then(function () {
     var s = C.site, area = function (k, label, arr) { return '<label class="w4">' + label + '<small>한 줄에 하나씩</small><textarea id="s-' + k + '" style="min-height:120px">' + esc(arr.join('\n')) + '</textarea></label>'; };
     view.innerHTML = '<div class="it"><div class="g"><label class="w2">단지·시설 이름<input id="s-name" value="' + esc(s.name) + '"></label><label class="w2">한 줄 소개<input id="s-tagline" value="' + esc(s.tagline) + '"></label>' +
       '<label class="w2">문의 전화<input id="s-phone" value="' + esc(s.phone) + '"></label><label class="w2">신청 시작 안내<input id="s-openNote" value="' + esc(s.openNote) + '"></label>' +
-      '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
+      '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label><label class="w2">최초 가입 유지 기간 (개월 · 0 = 제한 없음)<input id="s-keepMonths" type="number" min="0" max="36" value="' + (Math.floor(+s.keepMonths) || 0) + '"></label><p class="cnt w2" style="align-self:end;margin:0 0 10px">시설에 처음 가입한 날부터 이 기간이 지나야 입주민이 해지신청서를 낼 수 있습니다. 관리자는 신청 탭에서 언제든 상태를 바꿀 수 있습니다.</p>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
       '<div class="it" id="hbox"></div>' +
       '<div class="it" id="qbox"></div>' +
       '<div class="it"><div class="g"><label class="w4">관리자 비밀번호 바꾸기<small>영문과 숫자를 섞어 10자 이상. 바꾸면 다른 기기에 열려 있던 관리자 로그인은 모두 끊깁니다.</small></label><label class="w2">지금 비밀번호<input id="cpw" type="password" autocomplete="current-password"></label><label class="w2">새 비밀번호<input id="npw" type="password" autocomplete="new-password"></label>' +
@@ -207,7 +207,7 @@ CP.ready.then(function () {
     }
     drawHero();
     /* 첫 화면 바로가기 버튼: 추가·삭제·순서. '설정 저장'을 눌러야 사이트에 반영된다 */
-    var TO = [['list', '전체 이용권']].concat(C.cats.map(function (c) { return ['cat:' + c.id, c.short + ' 이용권']; }), [['mypage', '마이페이지'], ['guide', '이용 안내'], ['faq', '자주 묻는 질문'], ['url', '다른 사이트 주소 (직접 입력)']]);
+    var TO = [['list', '전체 이용권']].concat(C.cats.map(function (c) { return ['cat:' + c.id, c.short + ' 이용권']; }), [['mypage', '마이페이지'], ['cancel', '해지신청서'], ['guide', '이용 안내'], ['faq', '자주 묻는 질문'], ['url', '다른 사이트 주소 (직접 입력)']]);
     var ART = [['gym', '헬스장 사진'], ['study', '독서실 사진'], ['golf', '골프연습장 사진'], ['locker', '라커 사진'], ['list', '문서 그림'], ['sky', '건물 그림']];
     var opt = function (L, v) { return L.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
     function drawQuick() {
@@ -235,6 +235,7 @@ CP.ready.then(function () {
       if (qbad) return toast(String(qbad.label || '').trim() ? '"' + qbad.label + '" 버튼의 주소는 https:// 로 시작해야 합니다.' : '이름이 비어 있는 바로가기 버튼이 있습니다.');
       C.quick.forEach(function (k) { k.label = String(k.label).trim(); });
       ['name', 'tagline', 'phone', 'openNote', 'bizInfo'].forEach(function (k) { s[k] = $('s-' + k).value.trim(); });
+      s.keepMonths = Math.max(0, Math.min(36, Math.floor(+$('s-keepMonths').value) || 0));
       ['notice', 'refund'].forEach(function (k) { C[k] = $('s-' + k).value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean); });
       save().then(function () { $('a-name').textContent = s.name + ' 관리자'; });
     };
