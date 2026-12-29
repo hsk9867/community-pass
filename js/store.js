@@ -50,6 +50,7 @@
     apply: function (rec) { return api('POST', 'apply', rec); },
     myApps: function () { return api('GET', 'my-apps'); },
     consult: function (rec) { return api('POST', 'consult', rec); },
+    myConsults: function () { return api('GET', 'my-consults'); },
     requestCancel: function (no, want, reason) { return api('POST', 'cancel', { no: no, want: want || '', reason: reason || '' }); },
 
     /* ---------- 관리자 (모든 확인은 서버에서) ---------- */

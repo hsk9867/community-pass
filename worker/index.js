@@ -692,8 +692,13 @@ async function consult(env, req, b) {
   const all = await csAll(env), now = Date.now();
   if (all.length >= 2000) bad('지금은 신청을 받을 수 없습니다. 관리사무소로 문의해 주십시오.', 503);
   if (all.some((x) => x.kind === kind && x.phone === phone && x.status === '신청' && now - x.at < DAY)) bad('같은 연락처로 이미 접수된 신청이 있습니다. 담당 선생님 배정 후 연락드리겠습니다.');
-  await putSetting(env, 'cs:' + now + '-' + rand(4), JSON.stringify({ kind, name, phone, memo, status: '신청', at: now }));
+  const u = await me(env, req);   // 로그인한 회원이 낸 신청은 마이페이지에서 볼 수 있게 회원과 묶는다 (가입 시각까지 맞아야 같은 회원)
+  await putSetting(env, 'cs:' + now + '-' + rand(4), JSON.stringify({ kind, name, phone, memo, status: '신청', at: now, ...(u ? { uid: u.id, ujoin: u.joined_at } : {}) }));
   return json({ ok: true, kindName: CONSULT[kind] });
+}
+async function myConsults(env, req) {
+  const u = await me(env, req); if (!u) return json([]);
+  return json((await csAll(env)).filter((x) => x.uid === u.id && x.ujoin === u.joined_at).map((x) => ({ kindName: csName(x), name: x.name, status: CONSULT_ST.includes(x.status) ? x.status : '신청', at: stamp(x.at) })));
 }
 async function adminConsults(env) { return json((await csAll(env)).map(pubConsult)); }
 async function adminConsultStatus(env, req, b) {
@@ -735,6 +740,7 @@ const ROUTES = {
   'POST /api/apply': apply,
   'POST /api/consult': consult,
   'GET /api/my-apps': myApps,
+  'GET /api/my-consults': myConsults,
   'POST /api/cancel': cancel,
   'GET /api/sso': sso,
   'POST /api/admin/login': adminLogin,

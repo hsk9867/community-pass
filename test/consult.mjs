@@ -61,4 +61,17 @@ r = await jar(H3, ip(10))('POST', 'consult', { ...good, phone: '01066660000' });
 r = await a3('POST', 'admin/content', { content: { site: { consult: false }, items: [] } }); ok('3번 단지: 신청 버튼 끔', r.s === 200, r);
 r = await jar(H3, ip(11))('POST', 'consult', { ...good, phone: '01077770000' }); ok('끈 단지는 접수 거절', r.s === 400 && /받지 않습니다/.test(r.j.error), r);
 r = await jar(H2, ip(12))('POST', 'consult', { ...good, phone: '01077770000' }); ok('다른 단지는 계속 접수', r.s === 200, r);
+// 로그인한 회원이 낸 신청은 마이페이지에서 보인다
+const m1 = jar(H2, ip(20)), m2 = jar(H2, ip(21));
+await m1('POST', 'signup', { agree: true, id: 'csmember1', password: 'test-pass-1234', name: '회원하나', dong: '101', ho: '101', phone: '01088880001', birth: '', role: 'member' });
+await m2('POST', 'signup', { agree: true, id: 'csmember2', password: 'test-pass-1234', name: '회원둘', dong: '101', ho: '102', phone: '01088880002', birth: '', role: 'member' });
+r = await m1('GET', 'my-consults'); ok('처음에는 내 상담 신청 없음', r.s === 200 && r.j.length === 0, r);
+r = await m1('POST', 'consult', { kind: 'trial', name: '회원하나', phone: '01088880001', memo: '', agree: true }); ok('로그인한 회원 무료체험 접수', r.s === 200, r);
+r = await m1('GET', 'my-consults'); ok('마이페이지에 내 신청이 보임(연락처·메모 없음)', r.s === 200 && r.j.length === 1 && r.j[0].kindName === '무료체험 신청' && r.j[0].status === '신청' && !('phone' in r.j[0]) && !('memo' in r.j[0]) && !('key' in r.j[0]), r);
+r = await m2('GET', 'my-consults'); ok('다른 회원에게는 안 보임', r.s === 200 && r.j.length === 0, r);
+r = await jar(H2, ip(22))('GET', 'my-consults'); ok('로그인 없으면 빈 목록', r.s === 200 && r.j.length === 0, r);
+r = await m1('POST', 'withdraw', { password: 'test-pass-1234' }); ok('회원 탈퇴', r.s === 200, r);
+const m3 = jar(H2, ip(23)); await new Promise((z) => setTimeout(z, 1100));
+r = await m3('POST', 'signup', { agree: true, id: 'csmember1', password: 'test-pass-1234', name: '새사람', dong: '103', ho: '101', phone: '01088880003', birth: '', role: 'member' }); ok('같은 아이디로 새 가입', r.s === 200, r);
+r = await m3('GET', 'my-consults'); ok('탈퇴 뒤 같은 아이디로 새로 가입한 사람에게는 안 보임', r.s === 200 && r.j.length === 0, r);
 console.log(bad ? `\n실패 ${bad}건` : '\n모두 통과'); process.exit(bad ? 1 : 0);

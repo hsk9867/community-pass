@@ -406,13 +406,16 @@ CP.ready.then(function () {
     el.innerHTML = '<div class="wrap"><div class="form-wrap" style="max-width:760px"><div class="page-h" style="padding-top:0"><h1>마이페이지</h1><p><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p></div>' +
       '<div class="tabs"><button class="tab on" data-t="o">신청내역</button><button class="tab" data-t="i">내 정보</button></div><div id="mp" style="padding-top:14px"></div></div></div>';
     function orders() {
-      CP.myApps().then(function (l) {
+      Promise.all([CP.myApps(), CP.myConsults().catch(function () { return []; })]).then(function (rr) {
+        var l = rr[0], cs = rr[1];
+        var csHtml = cs.length ? '<h3 style="font-size:15.5px;margin:22px 0 10px">상담·체험 신청</h3>' + cs.map(function (x) { return '<div class="ord"><div><small class="num">' + esc(x.at) + '</small><h3>' + esc(x.kindName) + '</h3><small>신청자 ' + esc(x.name) + ' · ' + (x.status === '연락완료' ? '담당 선생님이 연락을 드렸습니다.' : '담당 선생님 배정 후 연락드립니다.') + '</small></div><span class="st ' + (x.status === '연락완료' ? 's2' : 's1') + '">' + (x.status === '연락완료' ? '연락 완료' : '접수') + '</span></div>'; }).join('') : '';
         var any = l.some(function (a) { return a.status === '신청' || a.status === '확정'; });
         $('mp').innerHTML = l.length ? (any ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px"><small style="color:var(--ink2)">해지하실 이용권은 해지 신청에서 골라 주십시오.</small><a class="btn sm" id="gocancel" href="cancel.html" style="flex:none">해지 신청</a></div>' : '') + l.map(function (a) {
           var can = a.status === '신청' || a.status === '확정';
           return '<div class="ord"><div><small class="num">' + esc(a.createdAt) + ' · 신청번호 ' + esc(a.no) + '</small><h3>' + esc(a.itemName) + '</h3><small>이용자 ' + esc(a.name) + ' · ' + esc(a.period || '') + ' · ' + a.qty + '장 · <span class="num">' + won(a.amount) + '</span></small></div><span class="st ' + ST[a.status] + '">' + esc(a.status) + '</span>' +
             (can && a.cancelFrom ? '<div class="a"><small class="num" style="color:var(--sub,#6b7280)">해지 신청은 ' + esc(a.cancelFrom) + '부터</small></div>' : '') + '</div>';
         }).join('') : '<div class="empty">아직 신청한 이용권이 없습니다.<br><a class="btn dark sm" href="list.html" style="margin-top:14px">이용권 보러 가기</a></div>';
+        $('mp').innerHTML += csHtml;
       });
     }
     function info() {
