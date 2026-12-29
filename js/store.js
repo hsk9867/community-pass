@@ -19,7 +19,8 @@
       items: Array.isArray(s.items) ? s.items : D.items,
       notice: Array.isArray(s.notice) ? s.notice : D.notice,
       refund: Array.isArray(s.refund) ? s.refund : D.refund,
-      faqs: Array.isArray(s.faqs) ? s.faqs : D.faqs,
+      // 예전 기본 답변(가족 이용권)을 그대로 저장해 둔 단지는 새 기본 답변으로 보여 줌 (직접 고친 문구는 그대로)
+      faqs: Array.isArray(s.faqs) ? s.faqs.map(function (f) { return f && f.a === '이용권은 이용자 한 분당 한 장입니다. 한 아이디로 로그인한 뒤 신청서의 이용자 이름을 가족분 이름으로 바꿔 각각 신청해 주십시오.' ? { q: f.q, a: (D.faqs.filter(function (x) { return x.q === f.q; })[0] || f).a } : f; }) : D.faqs,
       // 첫 화면 카드뉴스 사진 (관리자 › 기본 설정). 없으면 기본 사진 한 장
       hero: s.hero && Array.isArray(s.hero.slides) && s.hero.slides.length ? { text: s.hero.text !== false, slides: s.hero.slides.slice() } : null,
       // 첫 화면 바로가기 버튼 (관리자 › 기본 설정에서 추가·삭제). 저장한 적이 없으면 시설 4곳 + 마이페이지 + 이용 안내
