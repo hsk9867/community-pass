@@ -271,7 +271,7 @@ CP.ready.then(function () {
       $('qbox').querySelectorAll('[data-dn]').forEach(function (b) { b.onclick = function () { move(+b.dataset.dn, 1); }; });
       $('qbox').querySelectorAll('[data-qrm]').forEach(function (b) { b.onclick = function () { Q.splice(+b.dataset.qrm, 1); drawQuick(); }; });
       $('qadd').onclick = function () { Q.push({ label: '', to: 'list', art: 'list' }); drawQuick(); var i = $('qbox').querySelectorAll('[data-q="label"]'); i[i.length - 1].focus(); };
-      $('qreset').onclick = function () { C.quick = C.cats.map(function (c) { return { label: c.short, to: 'cat:' + c.id, art: c.id }; }).concat([{ label: '마이페이지', to: 'mypage', art: 'list' }, { label: '이용 안내', to: 'guide', art: 'sky' }]); drawQuick(); };
+      $('qreset').onclick = function () { C.quick = C.cats.map(function (c) { return { label: c.short, to: 'cat:' + c.id, art: c.id }; }); drawQuick(); };
     }
     drawQuick();
     $('ssave').onclick = function () {

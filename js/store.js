@@ -24,7 +24,7 @@
       // 첫 화면 카드뉴스 사진 (관리자 › 기본 설정). 없으면 기본 사진 한 장
       hero: s.hero && Array.isArray(s.hero.slides) && s.hero.slides.length ? { text: s.hero.text !== false, slides: s.hero.slides.slice() } : null,
       // 첫 화면 바로가기 버튼 (관리자 › 기본 설정에서 추가·삭제). 저장한 적이 없으면 시설 4곳 + 마이페이지 + 이용 안내
-      quick: Array.isArray(s.quick) ? s.quick.filter(function (k) { return k && k.to !== 'cancel'; }) /* 해지 신청은 마이페이지에서만 */ : D.cats.map(function (c) { return { label: c.short, to: 'cat:' + c.id, art: c.id }; }).concat([{ label: '마이페이지', to: 'mypage', art: 'list' }, { label: '이용 안내', to: 'guide', art: 'sky' }])
+      quick: Array.isArray(s.quick) ? s.quick.filter(function (k) { return k && k.to !== 'cancel'; }) /* 해지 신청은 마이페이지에서만 */ : D.cats.map(function (c) { return { label: c.short, to: 'cat:' + c.id, art: c.id }; })
     };
   }
   var keep = function (r) { ME = r.user || null; return ME; };
