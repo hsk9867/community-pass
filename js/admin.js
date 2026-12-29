@@ -12,7 +12,9 @@ CP.ready.then(function () {
   function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()); }
   function askReason() { var r = window.prompt('개인정보가 담긴 파일입니다. 내려받는 이유를 적어 주세요.\n(예: 12월 이용권 확정 안내 문자 발송)\n\n받은 파일은 일이 끝나면 바로 지워 주세요.', ''); return r && r.trim() ? r.trim() : null; }
   function revealBtn(kind, key) { return ' <button class="rv" data-rk="' + kind + '" data-rv="' + esc(key) + '">보기</button>'; }
-  function bindReveal(root) { root.querySelectorAll('[data-rv]').forEach(function (b) { b.onclick = function () { CP.reveal(b.dataset.rk, b.dataset.rv).then(function (r) { var tr = b.closest('tr'); tr.querySelector('.ph').textContent = r.phone; tr.querySelector('.bd').textContent = r.birth || ''; b.remove(); }).catch(oops); }; }); }
+  var ROLE = { head: '세대주', member: '세대원' };
+  function famText(l, full) { return (l || []).map(function (m) { return esc(m.name) + ' <small>(' + esc([m.rel].concat(full || m.birth || m.phone ? [m.birth, m.phone].filter(Boolean) : []).join(' · ')) + ')</small>'; }).join('<br>'); }
+  function bindReveal(root) { root.querySelectorAll('[data-rv]').forEach(function (b) { b.onclick = function () { CP.reveal(b.dataset.rk, b.dataset.rv).then(function (r) { var tr = b.closest('tr'); tr.querySelector('.ph').textContent = r.phone; tr.querySelector('.bd').textContent = r.birth || ''; var fc = tr.querySelector('.fam'); if (fc && r.family) fc.innerHTML = famText(r.family, true); b.remove(); }).catch(oops); }; }); }
 
   /* ---------- 로그인 ---------- */
   function gate() {
@@ -97,8 +99,8 @@ CP.ready.then(function () {
       var list = function () { var k = kw.trim().replace(/-/g, ''); return us.filter(function (u) { return !k || [u.id, u.name, u.phone4 || '', u.dong + '동', u.ho + '호', u.dong + '-' + u.ho].join(' ').replace(/-/g, '').indexOf(k) >= 0; }); };
       function tbl() {
         var l = list();
-        $('utbl').innerHTML = l.length ? '<div class="tw"><table><thead><tr><th>가입일시</th><th>아이디</th><th>이름</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>신청 수</th><th>마지막 로그인</th><th></th></tr></thead><tbody>' + l.map(function (u) {
-          return '<tr><td class="num">' + esc(u.joinedAt) + '</td><td>' + esc(u.id) + '</td><td><b>' + esc(u.name) + '</b></td><td class="num">' + esc(u.dong) + '동 ' + esc(u.ho) + '호</td><td class="num"><span class="ph">' + esc(u.phone) + '</span>' + revealBtn('user', u.id) + '</td><td class="num bd">' + esc(u.birth || '') + '</td><td class="num">' + n(u.id) + '건</td><td class="num">' + esc(u.lastLogin || '') + '</td><td style="white-space:nowrap"><button class="rv" data-pw="' + esc(u.id) + '" data-name="' + esc(u.name) + '">임시 비밀번호</button> <button class="del" data-du="' + esc(u.id) + '">삭제</button></td></tr>';
+        $('utbl').innerHTML = l.length ? '<div class="tw"><table><thead><tr><th>가입일시</th><th>아이디</th><th>이름</th><th>세대 구분</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>세대원</th><th>신청 수</th><th>마지막 로그인</th><th></th></tr></thead><tbody>' + l.map(function (u) {
+          return '<tr><td class="num">' + esc(u.joinedAt) + '</td><td>' + esc(u.id) + '</td><td><b>' + esc(u.name) + '</b></td><td>' + (ROLE[u.role] || '<span style="color:var(--ink3)">미선택</span>') + '</td><td class="num">' + esc(u.dong) + '동 ' + esc(u.ho) + '호</td><td class="num"><span class="ph">' + esc(u.phone) + '</span>' + revealBtn('user', u.id) + '</td><td class="num bd">' + esc(u.birth || '') + '</td><td class="fam" style="font-size:13px;line-height:1.5">' + famText(u.family) + '</td><td class="num">' + n(u.id) + '건</td><td class="num">' + esc(u.lastLogin || '') + '</td><td style="white-space:nowrap"><button class="rv" data-pw="' + esc(u.id) + '" data-name="' + esc(u.name) + '">임시 비밀번호</button> <button class="del" data-du="' + esc(u.id) + '">삭제</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty">' + (us.length ? '검색 결과가 없습니다.' : '아직 가입한 회원이 없습니다.') + '</div>';
         /* 임시 비밀번호: 회원이 비밀번호를 잊었을 때. 두 번 눌러야 발급되고, 화면에 한 번만 보여 준다 */
         $('utbl').querySelectorAll('[data-pw]').forEach(function (b) { b.onclick = function () {
@@ -121,8 +123,8 @@ CP.ready.then(function () {
         var ks = list().map(function (u) { return u.id; }); if (!ks.length) return toast('내려받을 회원이 없습니다.'); if (!window.XLSX) return toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
         var why = askReason(); if (!why) return;
         CP.exportRows('users', ks, why).then(function (l) {
-        var ws = XLSX.utils.aoa_to_sheet([['아이디', '이름', '동', '호', '연락처', '생년월일', '가입일시', '신청 수']].concat(l.map(function (u) { return [u.id, u.name, u.dong, u.ho, u.phone, u.birth || '', u.joinedAt, n(u.id)]; })));
-        ws['!cols'] = [14, 10, 7, 7, 15, 11, 17, 8].map(function (w) { return { wch: w }; });
+        var ws = XLSX.utils.aoa_to_sheet([['아이디', '이름', '세대 구분', '동', '호', '연락처', '생년월일', '가입일시', '신청 수', '세대원 수', '세대원']].concat(l.map(function (u) { var fm = u.family || []; return [u.id, u.name, ROLE[u.role] || '', u.dong, u.ho, u.phone, u.birth || '', u.joinedAt, n(u.id), fm.length, fm.map(function (m) { return m.name + '(' + [m.rel, m.birth, m.phone].filter(Boolean).join(', ') + ')'; }).join(' / ')]; })));
+        ws['!cols'] = [14, 10, 9, 7, 7, 15, 11, 17, 8, 9, 60].map(function (w) { return { wch: w }; });
         var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '회원'); var d = new Date(), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
         XLSX.writeFile(wb, '회원목록_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '.xlsx'); toast(l.length + '명을 엑셀로 내려받았습니다. 일이 끝나면 파일을 지워 주세요.');
         }).catch(oops);

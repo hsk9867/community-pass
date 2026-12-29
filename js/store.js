@@ -42,6 +42,7 @@
     signin: function (id, pw) { return api('POST', 'signin', { id: id, password: pw }).then(keep); },
     signout: function () { return api('POST', 'signout', {}).then(function () { ME = null; return true; }, function () { return true; }); },
     updateMe: function (r) { return api('POST', 'me', r).then(keep); },
+    saveFamily: function (list, agree) { return api('POST', 'family', { family: list, agree: !!agree }).then(keep); },
     withdraw: function (pw) { return api('POST', 'withdraw', { password: pw }).then(function () { ME = null; return true; }); },
 
     /* ---------- 신청 ---------- */

@@ -102,7 +102,28 @@ async function endSession(env, req, kind) {
   const tok = cookies(req)[COOKIE[kind]];
   if (tok && /^[0-9a-f]{64}$/.test(tok)) await env.DB.prepare('DELETE FROM cp_sessions WHERE token=?').bind(await sha(tok)).run();
 }
-const pubUser = (u, must) => (u ? { id: u.id, name: u.name, dong: u.dong, ho: u.ho, phone: u.phone, birth: u.birth, joinedAt: stamp(u.joined_at), ...(must ? { mustChange: true } : {}) } : null);
+const pubUser = (u, must, h) => (u ? { id: u.id, name: u.name, dong: u.dong, ho: u.ho, phone: u.phone, birth: u.birth, joinedAt: stamp(u.joined_at), ...(must ? { mustChange: true } : {}), ...(h ? { role: h.role, family: h.family } : {}) } : null);
+/* 세대 구분·세대원 (2026-12-29): 설정 hh:<아이디> = {role:'head'(세대주)|'member'(세대원), family:[{name,rel,birth,phone}]}.
+   세대원 정보는 세대주만 적을 수 있고(최대 8명), 탈퇴·회원 삭제 때 함께 지운다. 예전 회원은 role 이 빈 값이다. */
+const ROLES = ['head', 'member'], RELS = ['배우자', '자녀', '부모', '형제자매', '기타'], FAMILY_MAX = 8;
+const hhParse = (v) => { try { const o = JSON.parse(v || '{}'); return { role: ROLES.includes(o.role) ? o.role : '', family: Array.isArray(o.family) ? o.family : [] }; } catch { return { role: '', family: [] }; } };
+const hhGet = async (env, id) => hhParse(await getSetting(env, 'hh:' + id));
+const hhPut = (env, id, h) => putSetting(env, 'hh:' + id, JSON.stringify({ role: h.role, family: h.role === 'head' ? h.family : [] }));
+const hhDel = (env, id) => env.DB.prepare('DELETE FROM cp_settings WHERE k=?').bind('hh:' + id).run();
+const hhAll = async (env) => { const m = {}; ((await env.DB.prepare("SELECT k, v FROM cp_settings WHERE k LIKE 'hh:%'").all()).results || []).forEach((r) => (m[r.k.slice(3)] = hhParse(r.v))); return m; };
+function familyOf(list) {
+  if (!Array.isArray(list)) bad('세대원 정보가 올바르지 않습니다.');
+  if (list.length > FAMILY_MAX) bad(`세대원은 ${FAMILY_MAX}명까지 적을 수 있습니다.`);
+  return list.map((x, i) => {
+    const o = { name: str(x && x.name, 20), rel: str(x && x.rel, 10), birth: digits(x && x.birth).slice(0, 8), phone: str(x && x.phone, 13) }, n = i + 1;
+    if (!o.name) bad(`${n}번째 세대원의 이름을 적어 주십시오.`);
+    if (!RELS.includes(o.rel)) bad(`${n}번째 세대원의 관계를 골라 주십시오.`);
+    if (o.birth && !/^(19|20)\d{6}$/.test(o.birth)) bad(`${n}번째 세대원의 생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)`);
+    if (o.phone && !/^01\d{8,9}$/.test(digits(o.phone))) bad(`${n}번째 세대원의 연락처를 정확히 적어 주십시오.`);
+    return o;
+  });
+}
+const maskFamily = (l) => l.map((m) => ({ name: m.name, rel: m.rel, birth: maskBirth(m.birth), phone: m.phone ? maskPhone(m.phone) : '' }));
 /* 임시 비밀번호 (2026-12-24): 회원이 비밀번호를 잊으면 단지 관리자가 발급한다. 설정 pwtmp:<아이디> = 쓸 수 있는 마감 시각(24시간).
    마감 전에는 로그인되고 화면이 새 비밀번호를 정하라고 안내한다. 마감이 지나면 그 비밀번호로는 로그인되지 않는다. 회원이 비밀번호를 바꾸면 표시를 지운다. */
 const TMP_TTL = 24 * 3600000;
@@ -143,7 +164,7 @@ const masked = (o) => ({ ...o, phone: maskPhone(o.phone), phone4: digits(o.phone
 async function boot(env, req) {
   const [c, u, cnt] = await Promise.all([content(env), me(env, req), env.DB.prepare("SELECT item_id, SUM(qty) n FROM cp_apps WHERE status!='취소' GROUP BY item_id").all()]);
   const counts = {}; (cnt.results || []).forEach((r) => (counts[r.item_id] = r.n));
-  return json({ content: c.saved, user: pubUser(u, u && (await tmpUntil(env, u.id))), counts });
+  return json({ content: c.saved, user: pubUser(u, u && (await tmpUntil(env, u.id)), u && (await hhGet(env, u.id))), counts });
 }
 async function signup(env, req, b) {
   const id = str(b.id, 20).toLowerCase();
@@ -151,6 +172,8 @@ async function signup(env, req, b) {
   if (String(b.password || '').length < 8) bad('비밀번호는 8자 이상으로 정해 주십시오.');
   if (!b.agree) bad('필수 약관에 모두 동의해 주십시오.');
   const p = person(b);
+  if (b.role != null && b.role !== '' && !ROLES.includes(b.role)) bad('세대주인지 세대원인지 골라 주십시오.');
+  const hh = { role: ROLES.includes(b.role) ? b.role : '', family: [] };
   await locked(env, 'join:' + ipKey(req));
   await rate(env, 'r:join:' + ipKey(req), 20, 3600000);   // 가입 시도(아이디·이름+연락처 확인 포함)는 한 곳에서 1시간에 20번까지
   if (await env.DB.prepare('SELECT 1 FROM cp_users WHERE id=?').bind(id).first()) bad('이미 사용 중인 아이디입니다.');
@@ -159,8 +182,10 @@ async function signup(env, req, b) {
   await failed(env, 'join:' + ipKey(req), 30, 3600000);   // 한 곳에서 30명 넘게 가입하면 잠시 막음
   const now = Date.now();
   await env.DB.prepare('INSERT INTO cp_users(id,pw,name,dong,ho,phone,birth,joined_at,last_login) VALUES(?,?,?,?,?,?,?,?,?)').bind(id, await hashPw(String(b.password)), p.name, p.dong, p.ho, p.phone, p.birth, now, now).run();
+  await hhDel(env, id);   // 예전에 같은 아이디를 쓰던 회원의 흔적이 남아 있으면 지운다
+  if (hh.role) await hhPut(env, id, hh);
   const tok = await newSession(env, 'user', id, USER_TTL);
-  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(id).first()) }, 200, { 'set-cookie': setCookie('cp_s', tok) });
+  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(id).first(), false, hh) }, 200, { 'set-cookie': setCookie('cp_s', tok) });
 }
 async function signin(env, req, b) {
   const id = str(b.id, 20).toLowerCase(), key = 'u:' + id + ':' + ipKey(req), wide = 'uw:' + id;
@@ -177,10 +202,12 @@ async function signin(env, req, b) {
   if (tmp && tmp < Date.now()) bad('임시 비밀번호를 쓸 수 있는 기간(24시간)이 지났습니다. 관리사무소에 다시 요청해 주십시오.', 401);
   await env.DB.prepare('UPDATE cp_users SET last_login=? WHERE id=?').bind(Date.now(), id).run();
   const tok = await newSession(env, 'user', id, USER_TTL);
-  return json({ user: pubUser(u, tmp) }, 200, { 'set-cookie': setCookie('cp_s', tok) });
+  return json({ user: pubUser(u, tmp, await hhGet(env, u.id)) }, 200, { 'set-cookie': setCookie('cp_s', tok) });
 }
 async function updateMe(env, req, b) {
   const u = await needMe(env, req), p = person(b);
+  if (b.role != null && b.role !== '' && !ROLES.includes(b.role)) bad('세대주인지 세대원인지 골라 주십시오.');
+  const role = ROLES.includes(b.role) ? b.role : '';
   let head = {};
   if (b.password) {
     if (String(b.password).length < 8) bad('비밀번호는 8자 이상으로 정해 주십시오.');
@@ -199,7 +226,17 @@ async function updateMe(env, req, b) {
     head = { 'set-cookie': setCookie('cp_s', await newSession(env, 'user', u.id, USER_TTL)) };
   }
   await env.DB.prepare('UPDATE cp_users SET name=?, dong=?, ho=?, phone=?, birth=? WHERE id=?').bind(p.name, p.dong, p.ho, p.phone, p.birth, u.id).run();
-  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(u.id).first(), await tmpUntil(env, u.id)) }, 200, head);
+  let hh = await hhGet(env, u.id);
+  if (role && role !== hh.role) { hh = { role, family: role === 'head' ? hh.family : [] }; await hhPut(env, u.id, hh); }   // 세대원으로 바꾸면 적어 둔 세대원 정보는 지운다
+  return json({ user: pubUser(await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(u.id).first(), await tmpUntil(env, u.id), hh) }, 200, head);
+}
+async function saveFamily(env, req, b) {
+  const u = await needMe(env, req), hh = await hhGet(env, u.id);
+  if (hh.role !== 'head') bad('세대원 정보는 세대주만 적을 수 있습니다.', 403);
+  if (!b.agree && Array.isArray(b.family) && b.family.length) bad('세대원 본인의 동의를 받았는지 확인해 주십시오.');
+  hh.family = familyOf(b.family);
+  await hhPut(env, u.id, hh);
+  return json({ user: pubUser(u, await tmpUntil(env, u.id), hh) });
 }
 async function withdraw(env, req, b) {
   const u = await needMe(env, req);
@@ -209,6 +246,7 @@ async function withdraw(env, req, b) {
     env.DB.prepare(GONE).bind(u.id),
     env.DB.prepare('DELETE FROM cp_users WHERE id=?').bind(u.id),
   ]);
+  await hhDel(env, u.id); await tmpClear(env, u.id);
   return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_s') });
 }
 async function apply(env, req, b) {
@@ -283,7 +321,8 @@ async function adminApps(env) {
 async function adminUsers(env) {
   const [u, n] = await Promise.all([env.DB.prepare('SELECT * FROM cp_users ORDER BY joined_at DESC').all(), env.DB.prepare("SELECT user_id, COUNT(*) n FROM cp_apps WHERE status!='취소' GROUP BY user_id").all()]);
   const cnt = {}; (n.results || []).forEach((r) => (cnt[r.user_id] = r.n));
-  return json((u.results || []).map((x) => ({ ...masked(pubUser(x)), apps: cnt[x.id] || 0, lastLogin: stamp(x.last_login) })));
+  const hh = await hhAll(env), of = (id) => hh[id] || { role: '', family: [] };
+  return json((u.results || []).map((x) => ({ ...masked(pubUser(x)), role: of(x.id).role, family: maskFamily(of(x.id).family), apps: cnt[x.id] || 0, lastLogin: stamp(x.last_login) })));
 }
 async function adminReveal(env, req, b) {
   if (b.kind === 'app') {
@@ -293,17 +332,17 @@ async function adminReveal(env, req, b) {
   }
   const u = await env.DB.prepare('SELECT * FROM cp_users WHERE id=?').bind(str(b.key, 20)).first(); if (!u) bad('없는 회원입니다.', 404);
   await log(env, req, '연락처 보기', `회원 ${u.id} (${u.name})`);
-  return json({ phone: u.phone, birth: u.birth });
+  return json({ phone: u.phone, birth: u.birth, family: (await hhGet(env, u.id)).family });
 }
 async function adminExport(env, req, b) {
   const keys = Array.isArray(b.keys) ? b.keys.slice(0, 5000).map((k) => str(k, 20)) : [];
   if (!keys.length) bad('내려받을 항목이 없습니다.');
   const reason = str(b.reason, 100); if (!reason) bad('내려받는 이유를 적어 주십시오.');
-  const isUser = b.kind === 'users', rows = [];
+  const isUser = b.kind === 'users', rows = [], hh = isUser ? await hhAll(env) : {};
   for (let i = 0; i < keys.length; i += 90) {
     const part = keys.slice(i, i + 90), q = part.map(() => '?').join(',');
     const r = await env.DB.prepare(isUser ? `SELECT * FROM cp_users WHERE id IN (${q})` : `SELECT * FROM cp_apps WHERE no IN (${q})`).bind(...part).all();
-    rows.push(...(r.results || []).map(isUser ? pubUser : pubApp));
+    rows.push(...(r.results || []).map(isUser ? (x) => pubUser(x, false, hh[x.id] || { role: '', family: [] }) : pubApp));
   }
   await log(env, req, isUser ? '회원 엑셀 내려받기' : '신청 엑셀 내려받기', `${rows.length}건 · 이유: ${reason}`);
   return json(rows);
@@ -322,7 +361,7 @@ async function adminRemove(env, req, b) {
 async function adminRemoveUser(env, req, b) {
   const id = str(b.id, 20);
   await env.DB.batch([env.DB.prepare('DELETE FROM cp_sessions WHERE kind=? AND subject=?').bind('user', id), env.DB.prepare(GONE).bind(id), env.DB.prepare('DELETE FROM cp_users WHERE id=?').bind(id)]);
-  await tmpClear(env, id);
+  await tmpClear(env, id); await hhDel(env, id);
   await log(env, req, '회원 삭제', `회원 ${id}`);
   return json({ ok: true });
 }
@@ -588,6 +627,7 @@ const ROUTES = {
   'POST /api/signin': signin,
   'POST /api/signout': async (env, req) => { await endSession(env, req, 'user'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_s') }); },
   'POST /api/me': updateMe,
+  'POST /api/family': saveFamily,
   'POST /api/withdraw': withdraw,
   'POST /api/apply': apply,
   'GET /api/my-apps': myApps,
