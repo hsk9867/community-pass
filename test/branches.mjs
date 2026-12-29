@@ -18,7 +18,7 @@ r = await m29('POST', 'apply', { ...P, itemId: 'gym-family', agreeTerms: true })
 r = await jar('1.' + D)('POST', 'signin', { id: 'brtest1', password: 'pass12345' }); ok('다른 단지에서는 그 회원 로그인 안 됨', r.s === 401, r.j);
 r = await sup('POST', 'super/subdomain', { site: 's29', sub: 'hanbit' }); r = await jar('hanbit.' + D)('GET', '/index.html'); ok('새 단지에 주소도 정할 수 있음', r.s === 200 && r.t.includes('한빛마을 푸르지오'), r.s);
 r = await sup('POST', 'super/admin-password', { site: 's29', next: 'branch-pass-29a' }); ok('새 단지 관리자 비밀번호 정함', r.s === 200, r.j);
-r = await sup('POST', 'super/enter', { site: 's29' }); ok('새 단지 관리자 들어가기 주소', r.s === 200 && r.j.url.startsWith('https://hanbit.' + D + '/api/sso?t='), r.j);
+r = await sup('POST', 'super/enter', { site: 's29' }); ok('새 단지 관리자 들어가기 주소', r.s === 200 && r.j.url.startsWith('https://29.' + D + '/api/sso?t='), r.j);
 // 이름 바꾸기
 r = await sup('POST', 'super/site-name', { site: 's2', name: '새솔마을 자이' }); ok('2번 단지 이름 바꿈', r.s === 200, r.j);
 r = await jar('2.' + D)('GET', '/index.html'); ok('2번 단지 화면에 새 이름', r.t.includes('<title>새솔마을 자이 |'), r.t.slice(0, 200));

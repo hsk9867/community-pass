@@ -17,7 +17,7 @@ for (const [v, why] of [['A B', '빈칸'], ['-abc', '붙임표로 시작'], ['a'
 r = await sup('POST', 'subdomain', { site: 's99', sub: 'hanbit' }); ok('없는 단지 거절', r.s === 404, r);
 r = await sup('POST', 'subdomain', { site: 's5', sub: ' HanBit ' }); ok('5번 단지 주소 정함 (대문자·빈칸 정리)', r.s === 200 && r.j.host === 'hanbit.' + D, r);
 r = await get('hanbit.' + D, '/index.html'); ok('새 주소가 5번 단지로 열림', r.s === 200 && r.t.includes('<title>아파트5 |'), r.t.slice(0, 200));
-r = await get('5.' + D, '/index.html'); ok('번호 주소는 정한 주소로 넘어감', r.s === 302, r.s);
+r = await get('5.' + D, '/index.html'); ok('번호 주소도 그대로 열림', r.s === 200 && r.t.includes('<title>아파트5 |'));
 r = await sup('POST', 'subdomain', { site: 's6', sub: 'hanbit' }); ok('다른 단지가 같은 주소 못 씀', r.s === 409, r);
 r = await sup('POST', 'subdomain', { site: 's5', sub: 'hanbit' }); ok('같은 단지가 같은 주소 다시 정해도 됨', r.s === 200, r);
 r = await sup('GET', 'sites'); const s5 = r.j.find((x) => x.key === 's5'); ok('목록에 정한 주소만 나옴', s5.sub === 'hanbit' && s5.hosts.join() === 'hanbit.' + D, s5);

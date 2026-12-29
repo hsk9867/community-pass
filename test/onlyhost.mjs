@@ -1,4 +1,4 @@
-/* 단지에 정한 주소가 있으면 그 주소만 쓴다: 번호 주소·옛 주소는 정한 주소로 넘어간다.  node test/aws-server.mjs 8799  를 새로 띄운 뒤 실행 */
+/* 통합관리자 목록에는 정한 주소만 보인다. 번호 주소·옛 주소는 계속 열린다.  node test/aws-server.mjs 8799  를 새로 띄운 뒤 실행 */
 const B = process.env.BASE || 'http://localhost:8799'; if (!/^http:\/\/(localhost|127\.0\.0\.1):/.test(B)) throw new Error('시험 서버에서만 돌립니다');
 const D = 'js-homesquare.kr'; let bad = 0;
 const jar = (host) => { let c = {}; return async (m, p, b) => { const r = await fetch(B + (p.startsWith('/') ? p : '/api/' + p), { method: m, redirect: 'manual', headers: { ...(b ? { 'content-type': 'application/json' } : {}), 'x-site-host': host, cookie: Object.entries(c).map(([k, v]) => k + '=' + v).join('; ') }, body: b ? JSON.stringify(b) : undefined }); for (const x of r.headers.getSetCookie()) { const [kv] = x.split(';'), i = kv.indexOf('='); c[kv.slice(0, i)] = kv.slice(i + 1); } let j = null; try { j = await r.json(); } catch {} return { s: r.status, j, loc: r.headers.get('location') }; }; };
@@ -12,14 +12,12 @@ r = await sup('POST', 'super/subdomain', { site: 's1', sub: 'dongil' }); ok('1�
 r = await sup('GET', 'super/sites'); ok('목록에 정한 주소만 보임', r.j[0].hosts.join() === 'dongil.' + D, r.j[0].hosts); ok('다른 단지는 번호 주소 그대로', r.j[1].hosts.join() === '2.' + D, r.j[1].hosts);
 r = await jar('dongil.' + D)('GET', '/'); ok('정한 주소로 열림', r.s === 200, r);
 r = await jar('dongil.' + D)('GET', '/login.html'); ok('정한 주소 다른 화면도 열림', r.s === 200, r);
-r = await jar('1.' + D)('GET', '/'); ok('번호 주소 → 정한 주소로 넘어감', r.s === 302 && r.loc === 'https://dongil.' + D + '/', r);
-r = await jar(P)('GET', '/'); ok('옛 주소 → 정한 주소로 넘어감', r.s === 302 && r.loc === 'https://dongil.' + D + '/', r);
-r = await jar(P)('GET', '/item.html?id=gym'); ok('넘어갈 때 뒤 주소도 유지', r.s === 302 && r.loc === 'https://dongil.' + D + '/item.html?id=gym', r);
-r = await jar(P)('GET', '/admin.html'); ok('옛 주소의 관리자 화면도 넘어감', r.s === 302 && r.loc === 'https://dongil.' + D + '/admin.html', r);
+r = await jar('1.' + D)('GET', '/'); ok('번호 주소도 계속 열림', r.s === 200, r);
+r = await jar(P)('GET', '/'); ok('옛 주소도 계속 열림', r.s === 200, r);
 r = await jar(P)('GET', '/super.html'); ok('통합관리자 화면은 옛 주소에서 그대로 열림', r.s === 200, r);
 r = await jar(P)('GET', '/js/super.js'); ok('통합관리자 화면 파일도 그대로', r.s === 200, r);
 r = await sup('GET', 'super/me'); ok('통합관리자 로그인 유지', r.s === 200, r);
-r = await sup('POST', 'super/enter', { site: 's1' }); const u = new URL(r.j.url); ok('관리자 들어가기는 정한 주소로', u.host === 'dongil.' + D, r.j);
+r = await sup('POST', 'super/enter', { site: 's1' }); const u = new URL(r.j.url); ok('관리자 들어가기 됨', r.s === 200, r.j);
 const e = jar(u.host); r = await e('GET', u.pathname + u.search); ok('들어가기 성공', r.s === 302, r); r = await e('GET', 'admin/users'); ok('들어간 뒤 관리자 기능 됨', r.s === 200, r);
 r = await jar('2.' + D)('GET', '/'); ok('주소를 정하지 않은 단지는 번호 주소 그대로', r.s === 200, r);
 r = await sup('POST', 'super/subdomain', { site: 's1', sub: '' }); ok('정한 주소 삭제', r.s === 200, r); await wait();
