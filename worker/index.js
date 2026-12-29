@@ -161,6 +161,17 @@ const pubApp = (a) => ({ no: a.no, userId: a.user_id, itemId: a.item_id, itemNam
 const masked = (o) => ({ ...o, phone: maskPhone(o.phone), phone4: digits(o.phone).slice(-4), birth: maskBirth(o.birth), masked: true });
 
 /* ---------- 회원 API ---------- */
+/* 4인 이상 가족의 유지 기간 (2026-12-29): 한 세대(한 회원 아이디)가 같은 시설에 신청한 이용자가 4명 이상이면 더 긴 기간을 적용한다.
+   단지 설정 keepMonthsBig (0 이거나 기본 기간보다 짧으면 쓰지 않음). 취소된 신청은 세지 않는다. */
+const BIG_FAMILY = 4;
+const keepBig = (c) => { const n = Math.floor(+(((c.saved && c.saved.site) || D.site || {}).keepMonthsBig) || 0); return n > 0 ? Math.min(n, 36) : 0; };
+async function keepOf(env, uid, c) {
+  const base = keepMonths(c), big = keepBig(c);
+  if (big <= base) return () => base;
+  const r = await env.DB.prepare("SELECT cat, COUNT(DISTINCT name) n FROM cp_apps WHERE user_id=? AND status!='취소' GROUP BY cat").bind(uid).all();
+  const m = {}; (r.results || []).forEach((x) => (m[x.cat] = +x.n));
+  return (cat) => (m[cat] >= BIG_FAMILY ? big : base);
+}
 async function boot(env, req) {
   const [c, u, cnt] = await Promise.all([content(env), me(env, req), env.DB.prepare("SELECT item_id, SUM(qty) n FROM cp_apps WHERE status!='취소' GROUP BY item_id").all()]);
   const counts = {}; (cnt.results || []).forEach((r) => (counts[r.item_id] = r.n));
@@ -174,6 +185,10 @@ async function signup(env, req, b) {
   const p = person(b);
   if (b.role != null && b.role !== '' && !ROLES.includes(b.role)) bad('세대주인지 세대원인지 골라 주십시오.');
   const hh = { role: ROLES.includes(b.role) ? b.role : '', family: [] };
+  if (hh.role === 'head' && Array.isArray(b.family) && b.family.length) {   // 세대주는 가입하면서 세대원을 같이 적을 수 있다 (2026-12-29)
+    if (!b.familyAgree) bad('세대원 본인의 동의를 받았는지 확인해 주십시오.');
+    hh.family = familyOf(b.family);
+  }
   await locked(env, 'join:' + ipKey(req));
   await rate(env, 'r:join:' + ipKey(req), 20, 3600000);   // 가입 시도(아이디·이름+연락처 확인 포함)는 한 곳에서 1시간에 20번까지
   if (await env.DB.prepare('SELECT 1 FROM cp_users WHERE id=?').bind(id).first()) bad('이미 사용 중인 아이디입니다.');
@@ -262,13 +277,18 @@ async function apply(env, req, b) {
   const recent = await env.DB.prepare('SELECT COUNT(*) n FROM cp_apps WHERE user_id=? AND created_at>?').bind(u.id, Date.now() - DAY).first();
   if (recent.n >= 20) bad('하루에 신청할 수 있는 건수를 넘었습니다. 관리사무소로 문의해 주십시오.');
   const cat = c.cats.find((x) => x.id === i.cat) || {};
+  /* 요금은 세대당 한 번(세대주 몫)만 낸다 (2026-12-29). 세대주 계정이 이 이용권을 이미 신청해 결제 줄이 있고,
+     이번 이용자가 세대주가 적어 둔 세대원이면 금액 0 으로 접수한다. 결제 줄이 없으면 이번 신청이 결제 줄이 된다. */
+  const hh = await hhGet(env, u.id);
+  const isFam = hh.role === 'head' && p.name !== u.name && hh.family.some((m) => m.name === p.name);
+  const free = isFam && !!(await env.DB.prepare("SELECT 1 FROM cp_apps WHERE item_id=? AND user_id=? AND amount>0 AND status!='취소'").bind(i.id, u.id).first());
   const now = Date.now(), d = kst(now), day = String(d.getUTCFullYear()).slice(2) + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate());
   for (let t = 0; t < 5; t++) {
     const seq = (await env.DB.prepare('SELECT COUNT(*) n FROM cp_apps WHERE no LIKE ?').bind(day + '-%').first()).n + 1 + t;
     const no = day + '-' + String(seq).padStart(3, '0');
     try {
       await env.DB.prepare('INSERT INTO cp_apps(no,user_id,item_id,item_name,cat,cat_name,period,price,qty,amount,name,dong,ho,phone,birth,memo,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(no, u.id, i.id, str(i.name, 100), i.cat || '', cat.name || '', str(i.period, 60), +i.price || 0, qty, (+i.price || 0) * qty, p.name, p.dong, p.ho, p.phone, p.birth, str(b.memo, 300), '신청', now).run();
+        .bind(no, u.id, i.id, str(i.name, 100), i.cat || '', cat.name || '', str(i.period, 60), +i.price || 0, qty, free ? 0 : (+i.price || 0) * qty, p.name, p.dong, p.ho, p.phone, p.birth, str(b.memo, 300), '신청', now).run();
       return json(pubApp(await env.DB.prepare('SELECT * FROM cp_apps WHERE no=?').bind(no).first()));
     } catch (e) { if (!/UNIQUE/i.test(String(e))) throw e; }
   }
@@ -277,14 +297,14 @@ async function apply(env, req, b) {
 async function myApps(env, req) {
   const u = await me(env, req); if (!u) return json([]);
   const [r, first, c] = await Promise.all([env.DB.prepare('SELECT * FROM cp_apps WHERE user_id=? ORDER BY created_at DESC').bind(u.id).all(), firstJoins(env, u.id), content(env)]);
-  const months = keepMonths(c), now = Date.now();
-  return json((r.results || []).map((a) => ({ ...pubApp(a), cancelFrom: a.status === '신청' || a.status === '확정' ? cancelFrom(first, a.cat, months, now) : '' })));
+  const keep = await keepOf(env, u.id, c), now = Date.now();
+  return json((r.results || []).map((a) => ({ ...pubApp(a), cancelFrom: a.status === '신청' || a.status === '확정' ? cancelFrom(first, a.cat, keep(a.cat), now) : '' })));
 }
 async function cancel(env, req, b) {
   const u = await needMe(env, req);
   const a = await env.DB.prepare("SELECT * FROM cp_apps WHERE no=? AND user_id=? AND status IN ('신청','확정')").bind(str(b.no, 20), u.id).first();
   if (!a) return json({ ok: true });   // 남의 신청·이미 처리된 신청은 아무 일도 하지 않는다
-  const months = keepMonths(await content(env)), now = Date.now(), from = cancelFrom(await firstJoins(env, u.id), a.cat, months, now);
+  const months = (await keepOf(env, u.id, await content(env)))(a.cat), now = Date.now(), from = cancelFrom(await firstJoins(env, u.id), a.cat, months, now);
   if (from) bad(`최초 가입 후 ${months}개월 동안은 해지 신청을 할 수 없습니다. ${from}부터 신청할 수 있습니다.`);
   const want = /^\d{4}-\d{2}-\d{2}$/.test(String(b.want || '')) ? String(b.want) : '', reason = str(b.reason, 200);
   const note = `[해지신청 ${ymd(now)}]` + (want ? ` 희망일 ${want}` : '') + (reason ? ` · 사유: ${reason}` : '');

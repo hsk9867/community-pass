@@ -77,7 +77,7 @@ CP.ready.then(function () {
     var l = filtered();
     $('tbl').innerHTML = l.length ? '<p class="cnt">조회 ' + l.length + '건 · 합계 <b class="num">' + won(l.filter(function (a) { return a.status !== '취소'; }).reduce(function (s, a) { return s + (a.amount || 0); }, 0)) + '</b> (취소 제외)</p><div class="tw"><table><thead><tr><th>신청일시</th><th>신청번호</th><th>이용권</th><th>회원 아이디</th><th>이용자</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>금액</th><th>상태</th><th>남긴 말</th><th></th></tr></thead><tbody>' +
       l.map(function (a) {
-        return '<tr><td class="num">' + esc(a.createdAt) + '</td><td class="num">' + esc(a.no) + '</td><td>' + esc(a.itemName) + (a.qty > 1 ? ' ×' + a.qty : '') + '</td><td>' + esc(a.userId || '') + '</td><td><b>' + esc(a.name) + '</b></td><td class="num">' + esc(a.dong) + '동 ' + esc(a.ho) + '호</td><td class="num"><span class="ph">' + esc(a.phone) + '</span>' + revealBtn('app', a.no) + '</td><td class="num bd">' + esc(a.birth || '') + '</td><td class="num">' + won(a.amount) + '</td>' +
+        return '<tr><td class="num">' + esc(a.createdAt) + '</td><td class="num">' + esc(a.no) + '</td><td>' + esc(a.itemName) + (a.qty > 1 ? ' ×' + a.qty : '') + '</td><td>' + esc(a.userId || '') + '</td><td><b>' + esc(a.name) + '</b></td><td class="num">' + esc(a.dong) + '동 ' + esc(a.ho) + '호</td><td class="num"><span class="ph">' + esc(a.phone) + '</span>' + revealBtn('app', a.no) + '</td><td class="num bd">' + esc(a.birth || '') + '</td><td class="num">' + (!a.amount && a.price > 0 ? '<small style="color:var(--ink3)">세대원 · 결제 없음</small>' : won(a.amount)) + '</td>' +
           '<td><select class="stsel ' + ST[a.status] + '" data-no="' + esc(a.no) + '">' + CP.STATUS.map(function (s) { return '<option' + (s === a.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td><td class="memo">' + esc(a.memo || '') + '</td><td><button class="del" data-del="' + esc(a.no) + '">삭제</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">조건에 맞는 신청 내역이 없습니다.</div>';
     bindReveal($('tbl'));
@@ -93,10 +93,10 @@ CP.ready.then(function () {
     if (!window.XLSX) return toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
     var why = askReason(); if (!why) return;
     CP.exportRows('apps', keys, why).then(function (l) {
-    var head = ['신청번호', '신청일시', '시설', '이용권', '이용기간', '수량', '금액', '이용자', '동', '호', '연락처', '생년월일', '상태', '남긴 말', '회원 아이디'];
-    var rows = l.map(function (a) { return [a.no, a.createdAt, a.catName || '', a.itemName, a.period || '', a.qty || 1, a.amount || 0, a.name, a.dong, a.ho, a.phone, a.birth || '', a.status, a.memo || '', a.userId || '']; });
+    var head = ['신청번호', '신청일시', '시설', '이용권', '이용기간', '수량', '금액', '결제', '이용자', '동', '호', '연락처', '생년월일', '상태', '남긴 말', '회원 아이디'];
+    var rows = l.map(function (a) { return [a.no, a.createdAt, a.catName || '', a.itemName, a.period || '', a.qty || 1, a.amount || 0, !a.amount && a.price > 0 ? '세대원 (결제 없음)' : '결제', a.name, a.dong, a.ho, a.phone, a.birth || '', a.status, a.memo || '', a.userId || '']; });
     var ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
-    ws['!cols'] = [12, 17, 16, 34, 24, 6, 10, 10, 7, 7, 15, 11, 9, 30, 14].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [12, 17, 16, 34, 24, 6, 10, 16, 10, 7, 7, 15, 11, 9, 30, 14].map(function (w) { return { wch: w }; });
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: head.length - 1 } }) };
     for (var r = 1; r <= rows.length; r++) { var cell = ws[XLSX.utils.encode_cell({ r: r, c: 6 })]; if (cell) cell.z = '#,##0'; }
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '신청 내역');
@@ -205,7 +205,7 @@ CP.ready.then(function () {
     var s = C.site, area = function (k, label, arr) { return '<label class="w4">' + label + '<small>한 줄에 하나씩</small><textarea id="s-' + k + '" style="min-height:120px">' + esc(arr.join('\n')) + '</textarea></label>'; };
     view.innerHTML = '<div class="it"><div class="g"><label class="w2">단지·시설 이름<input id="s-name" value="' + esc(s.name) + '"></label><label class="w2">한 줄 소개<input id="s-tagline" value="' + esc(s.tagline) + '"></label>' +
       '<label class="w2">문의 전화<input id="s-phone" value="' + esc(s.phone) + '"></label><label class="w2">신청 시작 안내<input id="s-openNote" value="' + esc(s.openNote) + '"></label>' +
-      '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label><label class="w2">최초 가입 유지 기간 (개월 · 0 = 제한 없음)<input id="s-keepMonths" type="number" min="0" max="36" value="' + (Math.floor(+s.keepMonths) || 0) + '"></label><p class="cnt w2" style="align-self:end;margin:0 0 10px">시설에 처음 가입한 날부터 이 기간이 지나야 입주민이 해지신청서를 낼 수 있습니다. 관리자는 신청 탭에서 언제든 상태를 바꿀 수 있습니다.</p>' +
+      '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label><label class="w2">최초 가입 유지 기간 (개월 · 0 = 제한 없음)<input id="s-keepMonths" type="number" min="0" max="36" value="' + (Math.floor(+s.keepMonths) || 0) + '"></label><label class="w2">4인 이상 가족의 유지 기간 (개월 · 0 = 위와 같음)<input id="s-keepMonthsBig" type="number" min="0" max="36" value="' + (Math.floor(+s.keepMonthsBig) || 0) + '"></label><p class="cnt w4" style="margin:0 0 10px">시설에 처음 가입한 날부터 이 기간이 지나야 입주민이 해지신청서를 낼 수 있습니다. 한 세대에서 같은 시설을 이용하는 사람이 4명 이상이면 「4인 이상 가족」 기간을 적용합니다. 관리자는 신청 탭에서 언제든 상태를 바꿀 수 있습니다.</p>' +
       '<label class="w4" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="s-consult" style="width:17px;height:17px"' + (s.consult === false ? '' : ' checked') + '> 첫 화면에 상담·체험 신청 버튼 보이기 (PT 상담 · 필라테스 상담 · 무료체험 신청)</label>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
       '<div class="it" id="hbox"></div>' +
       '<div class="it" id="qbox"></div>' +
@@ -280,6 +280,7 @@ CP.ready.then(function () {
       C.quick.forEach(function (k) { k.label = String(k.label).trim(); });
       ['name', 'tagline', 'phone', 'openNote', 'bizInfo'].forEach(function (k) { s[k] = $('s-' + k).value.trim(); });
       s.consult = $('s-consult').checked;
+      s.keepMonthsBig = Math.max(0, Math.min(36, Math.floor(+$('s-keepMonthsBig').value) || 0));
       s.keepMonths = Math.max(0, Math.min(36, Math.floor(+$('s-keepMonths').value) || 0));
       ['notice', 'refund'].forEach(function (k) { C[k] = $('s-' + k).value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean); });
       save().then(function () { $('a-name').textContent = s.name + ' 관리자'; });

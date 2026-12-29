@@ -62,6 +62,9 @@ CP.ready.then(function () {
 
   var P = {};
 
+  /* 경로 할인 이용권을 운영하는 단지에서만 경로 할인 안내를 보여 준다 (보이는 이용권 가운데 경로·만 65세 이용권이 있을 때) */
+  var SENIOR = function () { return shown().some(function (i) { return /경로|65세/.test(String(i.name || '') + ' ' + String(i.sum || '')); }); };
+
   /* ---------- 상담·체험 신청 창 (로그인 없이 이름·연락처만) ---------- */
   var CONSULT = [['pt', 'PT 상담'], ['pilates', '필라테스 상담'], ['trial', '무료체험 신청']];
   function consultForm(kind, label) {
@@ -186,29 +189,51 @@ CP.ready.then(function () {
     document.title = '이용권 신청 | ' + S.name;
     el.innerHTML = '<div class="wrap"><form class="form-wrap" id="af" novalidate><div class="page-h" style="padding-top:0"><h1>이용권 신청</h1><p>아래 내용을 확인해 주시면 관리자가 확인한 뒤 확정해 드립니다.</p></div>' +
       '<div class="box" style="margin-top:18px"><h2>신청 이용권</h2><div class="sum-item"><div class="ph">' + art(i.cat, i.photo) + '</div><div><b>' + esc(i.name) + '</b><br><small style="color:var(--ink3)">' + esc(i.period || '') + ' · ' + n + '장</small><div class="num" style="font-weight:800;font-size:18px;margin-top:4px">' + won(i.price * n) + '</div></div></div></div>' +
-      '<div class="box"><h2>이용자 정보</h2><p class="note" style="margin-bottom:14px">회원 정보로 채워 두었습니다. 가족분이 이용하시면 이용자 이름과 생년월일만 바꿔 주십시오.</p>' +
-      (ME.family && ME.family.length ? '<div class="f"><label>이용자 고르기</label><select name="who"><option value="">' + esc(ME.name) + ' (본인)</option>' + ME.family.map(function (m, k) { return '<option value="' + k + '">' + esc(m.name) + ' (' + esc(m.rel) + ')</option>'; }).join('') + '</select><small>마이페이지에 적어 둔 세대원을 고르면 아래 칸이 채워집니다.</small></div>' : '') +
-      '<div class="f"><label>이용자 이름 <i>*</i></label><input name="name" value="' + esc(ME.name) + '" maxlength="20"></div>' +
+      '<div class="box"><h2>이용자 정보</h2><p class="note" style="margin-bottom:14px">' + (ME.family && ME.family.length ? '이용권을 신청할 분을 골라 주십시오. 여러 분을 고르면 고른 분마다 신청서가 한 장씩 접수됩니다.' : '회원 정보로 채워 두었습니다. 가족분이 이용하시면 이용자 이름과 생년월일만 바꿔 주십시오.') + '</p>' +
+      (ME.family && ME.family.length ? '<div class="f"><label>이용자 고르기 <i>*</i></label><div class="who">' + [ME].concat(ME.family).map(function (m, k) { return '<label><input type="checkbox" data-who="' + k + '"' + (k ? '' : ' checked') + '><span><b>' + esc(m.name) + '</b> ' + (k ? esc(m.rel) : '본인') + '</span></label>'; }).join('') + '</div><small id="whomsg"></small></div>' : '') +
+      '<div class="f solo"><label>이용자 이름 <i>*</i></label><input name="name" value="' + esc(ME.name) + '" maxlength="20"></div>' +
       '<div class="row2"><div class="f"><label>동 <i>*</i></label><input name="dong" inputmode="numeric" value="' + esc(ME.dong) + '" maxlength="6"></div><div class="f"><label>호 <i>*</i></label><input name="ho" inputmode="numeric" value="' + esc(ME.ho) + '" maxlength="6"></div></div>' +
-      '<div class="f"><label>연락처 <i>*</i></label><input name="phone" inputmode="tel" value="' + esc(ME.phone) + '" maxlength="13"></div>' +
-      '<div class="f"><label>생년월일</label><input name="birth" inputmode="numeric" value="' + esc(ME.birth || '') + '" placeholder="예: 19800101 (할인 이용권은 꼭 적어 주십시오)" maxlength="8"></div>' +
+      '<div class="f solo"><label>연락처 <i>*</i></label><input name="phone" inputmode="tel" value="' + esc(ME.phone) + '" maxlength="13"></div>' +
+      '<div class="f solo"><label>생년월일</label><input name="birth" inputmode="numeric" value="' + esc(ME.birth || '') + '" placeholder="예: 19800101 (할인 이용권은 꼭 적어 주십시오)" maxlength="8"></div>' +
       '<div class="f"><label>남기실 말씀</label><textarea name="memo" maxlength="300" placeholder="요청 사항이 있으면 적어 주십시오."></textarea></div></div>' +
       '<div class="box"><h2>확인 사항</h2><ul style="padding-left:18px;color:var(--ink2);font-size:14px;display:grid;gap:5px;margin-bottom:14px">' + C.notice.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
       '<label class="agree"><input type="checkbox" name="a1"><span>위 주의사항과 취소 안내를 확인했습니다. <b>(필수)</b></span></label>' +
       (terms(i).length ? '</div><div class="box"><h2>이용약관</h2>' + termsList(i) + '<label class="agree"><input type="checkbox" name="a2"><span>위 이용약관을 모두 읽었으며 동의합니다. <b>(필수)</b></span></label>' : '') +
       '<p class="err" id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">신청서 제출하기</button></div></form></div>';
     var f = $('af'); f.phone.oninput = function () { f.phone.value = fmtPhone(f.phone.value); };
-    if (f.who) f.who.onchange = function () { var m = f.who.value === '' ? ME : ME.family[+f.who.value]; f.name.value = m.name; f.birth.value = m.birth || ''; f.phone.value = m.phone || ME.phone; };
+    /* 세대원이 있으면 이용자를 여러 명 고를 수 있다. 한 명이면 아래 칸을 채워 고칠 수 있게 하고, 여러 명이면 적어 둔 정보로 한 장씩 접수한다 */
+    var WHO = [].slice.call(f.querySelectorAll('[data-who]')), ALL = [ME].concat(ME.family || []);
+    var picked = function () { return WHO.filter(function (c) { return c.checked; }).map(function (c) { return ALL[+c.dataset.who]; }); };
+    var whoSync = function () {
+      var p = picked(), many = p.length > 1;
+      [].forEach.call(f.querySelectorAll('.solo'), function (d) { d.hidden = many; });
+      if (p.length === 1) { f.name.value = p[0].name; f.birth.value = p[0].birth || ''; f.phone.value = fmtPhone(p[0].phone || ME.phone); }
+      $('whomsg').textContent = many ? p.length + '명을 골랐습니다. 신청서 ' + p.length + '장이 접수됩니다. 요금은 세대당 한 번(' + won(i.price * n) + ')만 부과되고 세대원은 추가 결제가 없습니다. (연락처를 적어 두지 않은 세대원은 세대주 연락처로 접수)' + (p.length >= 4 && Math.floor(+S.keepMonthsBig) > (Math.floor(+S.keepMonths) || 0) ? ' 이용하는 가족이 4인 이상이면 ' + Math.floor(+S.keepMonthsBig) + '개월 동안 해지할 수 없습니다.' : '') : p.length ? '마이페이지에 적어 둔 세대원을 고르면 아래 칸이 채워집니다.' : '이용자를 한 분 이상 골라 주십시오.';
+    };
+    WHO.forEach(function (c) { c.onchange = whoSync; }); if (WHO.length) whoSync();
     f.onsubmit = function (e) {
       e.preventDefault();
       var v = function (k) { return f[k].value.trim(); }, err = '';
-      if (!v('name')) err = '이용자 이름을 적어 주십시오.';
+      var P2 = WHO.length ? picked() : null, many = P2 && P2.length > 1;
+      if (P2 && !P2.length) err = '이용자를 한 분 이상 골라 주십시오.';
+      else if (!many && !v('name')) err = '이용자 이름을 적어 주십시오.';
       else if (!v('dong') || !v('ho')) err = '동과 호수를 적어 주십시오.';
-      else if (v('phone').replace(/\D/g, '').length < 10) err = '연락처를 정확히 적어 주십시오.';
-      else if (v('birth') && !/^(19|20)\d{6}$/.test(v('birth'))) err = '생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)';
+      else if (!many && v('phone').replace(/\D/g, '').length < 10) err = '연락처를 정확히 적어 주십시오.';
+      else if (!many && v('birth') && !/^(19|20)\d{6}$/.test(v('birth'))) err = '생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)';
       else if (!f.a1.checked) err = '확인 사항에 체크해 주십시오.';
       else if (f.a2 && !f.a2.checked) err = '이용약관에 동의해 주십시오.';
       $('err').textContent = err; if (err) return;
+      if (many) {   // 고른 분마다 한 장씩 차례로 접수. 중간에 안 되는 분이 있으면 거기서 멈추고 알려 준다
+        var btn = f.querySelector('[type=submit]'), done = [], rest = P2.slice(); btn.disabled = true;
+        var step = function () {
+          var m = rest.shift();
+          if (!m) { try { sessionStorage.setItem('cp_last', JSON.stringify({ no: done[0].no + (done.length > 1 ? ' 외 ' + (done.length - 1) + '건' : ''), itemName: done[0].itemName, period: done[0].period, name: done.map(function (r) { return r.name; }).join(', '), dong: done[0].dong, ho: done[0].ho, amount: done.reduce(function (a, r) { return a + r.amount; }, 0) })); } catch (e3) {} location.href = 'done.html'; return; }
+          CP.apply({ agree: f.a1.checked, agreeTerms: !f.a2 || f.a2.checked, itemId: i.id, qty: n, name: m.name, dong: v('dong'), ho: v('ho'), phone: m.phone || ME.phone, birth: m.birth || '', memo: v('memo') })
+            .then(function (r) { done.push(r); WHO.forEach(function (c) { if (ALL[+c.dataset.who] === m) { c.checked = false; c.disabled = true; } }); step(); })
+            .catch(function (e2) { btn.disabled = false; whoSync(); $('err').textContent = (done.length ? done.map(function (r) { return r.name; }).join(', ') + ' 님은 접수되었습니다. ' : '') + m.name + ' 님: ' + e2.message; });
+        };
+        return step();
+      }
       CP.apply({ agree: f.a1.checked, agreeTerms: !f.a2 || f.a2.checked, itemId: i.id, itemName: i.name, cat: i.cat, catName: c.name, period: i.period, price: i.price, qty: n, amount: i.price * n, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), memo: v('memo') })
         .then(function (r) { try { sessionStorage.setItem('cp_last', JSON.stringify({ no: r.no, itemName: r.itemName, period: r.period, name: r.name, dong: r.dong, ho: r.ho, amount: r.amount })); } catch (e2) {} location.href = 'done.html'; })
         .catch(function (e2) { $('err').textContent = e2.message; });
@@ -225,8 +250,8 @@ CP.ready.then(function () {
       '<p>' + T('[관리 주체 — 입주자대표회의 또는 관리사무소]') + '(이하 "관리 주체")는 입주민의 개인정보를 소중히 다루며, 「개인정보 보호법」에 따라 아래와 같이 처리합니다.</p>' +
       '<h2>1. 수집하는 항목과 이용 목적</h2><table><tr><th>구분</th><th>항목</th><th>목적</th></tr>' +
       '<tr><td>회원가입 (필수)</td><td>아이디, 비밀번호, 이름, 세대 구분(세대주·세대원), 동·호수, 연락처</td><td>입주민 확인, 회원 관리, 문의 응대</td></tr>' +
-      '<tr><td>회원가입 (선택)</td><td>생년월일</td><td>경로 할인 이용권 대상 확인</td></tr>' +
-      '<tr><td>세대원 정보 (선택 · 세대주가 입력)</td><td>세대원 이름, 세대주와의 관계, 생년월일(선택), 연락처(선택)</td><td>같은 세대 이용자 확인, 이용권 신청 때 이용자 정보 채우기</td></tr>' +
+      '<tr><td>회원가입 (선택)</td><td>생년월일</td><td>' + (SENIOR() ? '경로 할인 이용권 대상 확인' : '이용자 확인') + '</td></tr>' +
+      '<tr><td>세대원 정보 (선택 · 세대주가 가입할 때나 마이페이지에서 입력)</td><td>세대원 이름, 세대주와의 관계, 생년월일(선택), 연락처(선택)</td><td>같은 세대 이용자 확인, 이용권 신청 때 이용자 정보 채우기</td></tr>' +
       '<tr><td>이용권 신청</td><td>이용자 이름, 동·호수, 연락처, 생년월일(선택), 남긴 말</td><td>신청 접수·확정 안내, 시설 출입 등록, 이용요금의 관리비 부과</td></tr>' +
       '<tr><td>상담·체험 신청 (PT 상담, 필라테스 상담, 무료체험)</td><td>이름, 연락처, 남긴 말(선택)</td><td>담당 강사 배정, 상담·체험 안내 연락</td></tr></table>' +
       '<p>동의하지 않을 수 있습니다. 다만 필수 항목에 동의하지 않으면 회원가입과 이용권 신청을 할 수 없습니다.</p>' +
@@ -274,11 +299,14 @@ CP.ready.then(function () {
     el.innerHTML = '<div class="wrap"><form class="form-wrap auth" id="jf" novalidate><div class="page-h" style="padding-top:0;text-align:center"><h1>회원가입</h1><p>' + esc(S.name) + ' 입주민 전용입니다.</p></div>' +
       '<div class="box" style="margin-top:18px"><h2>로그인 정보</h2><div class="f"><label>아이디 <i>*</i></label><input name="id" autocomplete="username" autocapitalize="none" maxlength="20" placeholder="영문 소문자·숫자 4~20자"><small id="idmsg"></small></div>' +
       '<div class="row2"><div class="f"><label>비밀번호 <i>*</i></label><input name="pw" type="password" autocomplete="new-password" placeholder="8자 이상"></div><div class="f"><label>비밀번호 확인 <i>*</i></label><input name="pw2" type="password" autocomplete="new-password"></div></div></div>' +
-      '<div class="box"><h2>입주민 정보</h2>' + '<div class="f"><label>세대 구분 <i>*</i></label><div class="seg"><label><input type="radio" name="role" value="head"' + ('' === 'head' ? ' checked' : '') + '><span>세대주</span></label><label><input type="radio" name="role" value="member"' + ('' === 'member' ? ' checked' : '') + '><span>세대원</span></label></div><small>세대주는 가입한 뒤 마이페이지에서 세대원 정보를 추가로 적을 수 있습니다.</small></div>' +
+      '<div class="box"><h2>입주민 정보</h2>' + '<div class="f"><label>세대 구분 <i>*</i></label><div class="seg"><label><input type="radio" name="role" value="head"' + ('' === 'head' ? ' checked' : '') + '><span>세대주</span></label><label><input type="radio" name="role" value="member"' + ('' === 'member' ? ' checked' : '') + '><span>세대원</span></label></div><small>세대주를 고르면 아래에서 세대원을 바로 추가할 수 있습니다. 가입한 뒤 마이페이지에서도 고칠 수 있습니다.</small></div>' +
       '<div class="f"><label>이름 <i>*</i></label><input name="name" autocomplete="name" maxlength="20"></div>' +
       '<div class="row2"><div class="f"><label>동 <i>*</i></label><input name="dong" inputmode="numeric" placeholder="예: 101" maxlength="6"></div><div class="f"><label>호 <i>*</i></label><input name="ho" inputmode="numeric" placeholder="예: 1203" maxlength="6"></div></div>' +
       '<div class="f"><label>연락처 <i>*</i></label><input name="phone" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" maxlength="13"></div>' +
-      '<div class="f"><label>생년월일</label><input name="birth" inputmode="numeric" placeholder="예: 19800101" maxlength="8"><small>경로 할인 이용권을 신청하실 분은 적어 주십시오.</small></div></div>' +
+      '<div class="f"><label>생년월일' + (SENIOR() ? '' : ' <span style="font-weight:400;color:var(--ink3)">(선택)</span>') + '</label><input name="birth" inputmode="numeric" placeholder="예: 19800101" maxlength="8">' + (SENIOR() ? '<small>경로 할인 이용권을 신청하실 분은 적어 주십시오.</small>' : '') + '</div></div>' +
+      '<div class="box" id="jfam" hidden><h2>세대원 정보 <span style="font-weight:400;font-size:14px;color:var(--ink3)">(선택)</span></h2><p class="note" style="margin-bottom:12px">함께 사는 세대원을 적어 두면 이용권을 신청할 때 이용자를 바로 고를 수 있습니다. 최대 8명까지 적을 수 있고, 적지 않아도 됩니다.</p><div id="jfamrows"></div>' +
+      '<button class="btn sm" type="button" id="jfamadd">＋ 세대원 추가</button>' +
+      '<label class="agree" id="jfamokw" style="margin-top:14px" hidden><input type="checkbox" id="jfamok"><span>세대원 본인에게 알리고 동의를 받았습니다. 만 14세 미만 자녀는 보호자로서 동의합니다. <b>(필수)</b></span></label></div>' +
       '<div class="box"><h2>약관 동의</h2><label class="agree"><input type="checkbox" name="all"><span><b>전체 동의</b></span></label>' +
       '<label class="agree"><input type="checkbox" name="a1"><span>이용약관에 동의합니다. <b>(필수)</b></span></label>' +
       '<label class="agree"><input type="checkbox" name="a2"><span>회원 관리와 이용권 신청 확인을 위해 아이디, 이름, 세대 구분, 동·호수, 연락처, 생년월일을 수집·이용하는 데 동의합니다. 회원 정보는 탈퇴하면 바로 삭제합니다. (생년월일은 선택) 동의하지 않으면 가입과 신청을 할 수 없습니다. <a href="privacy.html" target="_blank" style="text-decoration:underline">처리방침 보기</a> <b>(필수)</b></span></label>' +
@@ -287,6 +315,21 @@ CP.ready.then(function () {
     var f = $('jf');
     f.phone.oninput = function () { f.phone.value = fmtPhone(f.phone.value); };
     f.all.onchange = function () { f.a1.checked = f.a2.checked = f.all.checked; };
+    /* 세대주를 고르면 세대원을 같이 적을 수 있다 (마이페이지의 세대원 정보와 같은 칸) */
+    var RELS = ['배우자', '자녀', '부모', '형제자매', '기타'], fam = [];
+    var famRead = function () { fam = [].map.call($('jfamrows').querySelectorAll('.famrow'), function (r) { var g = function (k) { return r.querySelector('[data-k="' + k + '"]').value.trim(); }; return { name: g('name'), rel: g('rel'), birth: g('birth'), phone: g('phone') }; }); };
+    var famDraw = function () {
+      $('jfamrows').innerHTML = fam.map(function (m, k) {
+        return '<div class="famrow"><div class="famh"><b>세대원 ' + (k + 1) + '</b><button class="del" type="button" data-fd="' + k + '">삭제</button></div>' +
+          '<div class="row2"><div class="f"><label>이름 <i>*</i></label><input data-k="name" value="' + esc(m.name) + '" maxlength="20"></div><div class="f"><label>관계 <i>*</i></label><select data-k="rel"><option value="">고르기</option>' + RELS.map(function (r) { return '<option' + (r === m.rel ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></div></div>' +
+          '<div class="row2"><div class="f"><label>생년월일</label><input data-k="birth" inputmode="numeric" value="' + esc(m.birth) + '" placeholder="예: 19800101" maxlength="8"></div><div class="f"><label>연락처</label><input data-k="phone" inputmode="tel" value="' + esc(m.phone) + '" placeholder="010-0000-0000" maxlength="13"></div></div></div>';
+      }).join('');
+      $('jfamrows').querySelectorAll('[data-k="phone"]').forEach(function (i) { i.oninput = function () { i.value = fmtPhone(i.value); }; });
+      $('jfamrows').querySelectorAll('[data-fd]').forEach(function (b) { b.onclick = function () { famRead(); fam.splice(+b.dataset.fd, 1); famDraw(); }; });
+      $('jfamadd').hidden = fam.length >= 8; $('jfamokw').hidden = !fam.length;
+    };
+    $('jfamadd').onclick = function () { famRead(); fam.push({ name: '', rel: '', birth: '', phone: '' }); famDraw(); var rs = $('jfamrows').querySelectorAll('[data-k="name"]'); rs[rs.length - 1].focus(); };
+    [].forEach.call(f.querySelectorAll('[name=role]'), function (r) { r.onchange = function () { $('jfam').hidden = f.role.value !== 'head'; }; });
     f.id.onblur = function () {
       var id = f.id.value.trim().toLowerCase(); f.id.value = id; if (!id) { $('idmsg').textContent = ''; return; }
       if (!/^[a-z0-9_]{4,20}$/.test(id)) { $('idmsg').textContent = '영문 소문자·숫자 4~20자로 정해 주십시오.'; $('idmsg').className = 'err'; return; }
@@ -303,10 +346,18 @@ CP.ready.then(function () {
       else if (!v('dong') || !v('ho')) err = '동과 호수를 적어 주십시오.';
       else if (v('phone').replace(/\D/g, '').length < 10) err = '연락처를 정확히 적어 주십시오.';
       else if (v('birth') && !/^(19|20)\d{6}$/.test(v('birth'))) err = '생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)';
-      else if (!f.a1.checked || !f.a2.checked) err = '필수 약관에 모두 동의해 주십시오.';
+      var head = f.role.value === 'head'; famRead(); var list = head ? fam : [];
+      if (!err) list.forEach(function (m, k) {
+        if (err) return; var n = (k + 1) + '번째 세대원의 ';
+        if (!m.name) err = n + '이름을 적어 주십시오. (적지 않으려면 그 칸을 삭제해 주십시오.)'; else if (!m.rel) err = n + '관계를 골라 주십시오.';
+        else if (m.birth && !/^(19|20)\d{6}$/.test(m.birth)) err = n + '생년월일은 숫자 8자리로 적어 주십시오. (예: 19800101)';
+        else if (m.phone && m.phone.replace(/\D/g, '').length < 10) err = n + '연락처를 정확히 적어 주십시오.';
+      });
+      if (!err && list.length && !$('jfamok').checked) err = '세대원 본인의 동의를 받았는지 체크해 주십시오.';
+      if (!err && (!f.a1.checked || !f.a2.checked)) err = '필수 약관에 모두 동의해 주십시오.';
       $('err').textContent = err; if (err) return;
-      CP.signup({ agree: true, id: v('id'), password: f.pw.value, role: f.role.value, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth') })
-        .then(function (u) { location.href = u && u.role === 'head' && next === 'index.html' ? 'mypage.html?tab=family' : next; }).catch(function (e2) { $('err').textContent = e2.message; });
+      CP.signup({ agree: true, id: v('id'), password: f.pw.value, role: f.role.value, name: v('name'), dong: v('dong'), ho: v('ho'), phone: v('phone'), birth: v('birth'), family: list, familyAgree: !!(list.length && $('jfamok').checked) })
+        .then(function (u) { location.href = u && u.role === 'head' && !list.length && next === 'index.html' ? 'mypage.html?tab=family' : next; }).catch(function (e2) { $('err').textContent = e2.message; });
     };
   };
 
@@ -314,14 +365,14 @@ CP.ready.then(function () {
   P.cancel = function (el) {
     if (!ME) return needLogin();
     shell('');
-    var pick = new URLSearchParams(location.search).get('no') || '', K = Math.floor(+S.keepMonths) || 0;
+    var pick = new URLSearchParams(location.search).get('no') || '', K = Math.floor(+S.keepMonths) || 0, KB = Math.floor(+S.keepMonthsBig) || 0;
     el.innerHTML = '<div class="wrap"><div class="form-wrap" style="max-width:640px"><div class="page-h" style="padding-top:0"><h1>해지신청서</h1><p><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p></div><div id="cf"></div></div></div>';
     CP.myApps().then(function (l) {
       var act = l.filter(function (a) { return a.status === '신청' || a.status === '확정'; }), sent = l.filter(function (a) { return a.status === '취소요청'; });
       var open = act.filter(function (a) { return !a.cancelFrom; });
       if (!open.some(function (a) { return a.no === pick; })) pick = open.length === 1 ? open[0].no : '';
       var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-      $('cf').innerHTML = (K ? '<p class="note" style="background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;color:#6b4e00;margin:0 0 14px">시설에 처음 가입하신 경우 가입일부터 <b>' + K + '개월</b>이 지난 뒤에 해지 신청을 하실 수 있습니다.</p>' : '') +
+      $('cf').innerHTML = (K ? '<p class="note" style="background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;color:#6b4e00;margin:0 0 14px">시설에 처음 가입하신 경우 가입일부터 <b>' + K + '개월</b>이 지난 뒤에 해지 신청을 하실 수 있습니다.' + (KB > K ? ' 같은 시설을 이용하는 가족이 4인 이상이면 <b>' + KB + '개월</b>입니다.' : '') + '</p>' : '') +
         (sent.length ? '<div class="box" style="margin-bottom:14px"><h2 style="font-size:15px;margin-bottom:8px">접수된 해지 신청</h2>' + sent.map(function (a) { return '<p class="note" style="margin:4px 0">' + esc(a.itemName) + ' · 이용자 ' + esc(a.name) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span></p>'; }).join('') + '</div>' : '') +
         (act.length ? '<form class="box" id="xf" novalidate><div class="f"><label>해지할 이용권</label>' + act.map(function (a) {
           return '<label class="agree" style="align-items:flex-start' + (a.cancelFrom ? ';opacity:.55' : '') + '"><input type="radio" name="no" value="' + esc(a.no) + '"' + (a.cancelFrom ? ' disabled' : '') + (a.no === pick ? ' checked' : '') + '><span><b>' + esc(a.itemName) + '</b><br><small>이용자 ' + esc(a.name) + ' · 신청일 ' + esc(String(a.createdAt).slice(0, 10)) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span>' + (a.cancelFrom ? '<br><b>' + esc(a.cancelFrom) + '부터 해지 신청 가능</b>' : '') + '</small></span></label>';

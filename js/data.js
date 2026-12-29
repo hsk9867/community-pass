@@ -6,6 +6,7 @@ globalThis.CP_DEFAULTS = {
     tagline: '입주민 전용 시설 이용권 신청',
     phone: '',
     openNote: '다음 달 이용권은 매월 15일 오전 10시부터 신청할 수 있습니다.',
+    keepMonthsBig: 0,   // 한 세대에서 같은 시설 이용자가 4명 이상일 때의 유지 개월 수 (0 = 따로 두지 않음)
     keepMonths: 0,   // 최초 가입 뒤 해지 신청을 막는 개월 수 (0 = 제한 없음). 단지 관리자 화면에서 바꾼다
     bizInfo: ''
   },
