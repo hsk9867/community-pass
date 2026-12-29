@@ -23,7 +23,7 @@ CP.ready.then(function () {
   /* 화면에 그대로 들어가는 분류 값은 정해 둔 것만 쓴다 (저장된 값이 이상해도 화면에 끼어들지 못하게) */
   IC.glocker = IC.locker; IC.combo = IC.gym;
   var KIND_OK = function (k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(IC, k); };
-  var PH = { gym: 'img/photo-gym.jpg', study: 'img/photo-study.jpg', golf: 'img/photo-golf.jpg', locker: 'img/photo-locker2.jpg', glocker: 'img/photo-locker2.jpg', combo: 'img/photo-gym.jpg' };
+  var PH = { gym: 'img/photo-gym.jpg', study: 'img/photo-study.jpg', golf: 'img/photo-golf.jpg', locker: 'img/photo-locker2.jpg', glocker: 'img/photo-locker2.jpg', combo: 'img/photo-combo.jpg' };
   /* 이용권이 하나도 없는 시설은 메뉴에서 뺀다 (단지마다 운영하는 시설이 다르다) */
   var liveCats = function () { var l = C.cats.filter(function (c) { return shown().some(function (i) { return i.cat === c.id; }); }); return l.length ? l : C.cats; };
   function art(kind, photo) { if (!KIND_OK(kind)) kind = 'list'; if (photo && !/^(img\/[A-Za-z0-9._-]+|api\/img\?id=[a-f0-9]{16})$/.test(String(photo))) photo = ''; photo = photo || PH[kind]; return photo ? '<div class="art ph-' + kind + '" style="background-image:url(\'' + esc(photo) + '\')"></div>' : '<div class="art ' + kind + '">' + (IC[kind] || '') + '</div>'; }

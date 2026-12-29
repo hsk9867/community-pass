@@ -384,7 +384,7 @@ async function adminContent(env, req, b) {
       if (!label) bad('이름이 비어 있는 바로가기 버튼이 있습니다.');
       if (!(['list', 'mypage', 'cancel', 'guide', 'faq', 'url'].includes(to) || D.cats.some((x) => 'cat:' + x.id === to))) bad('바로가기 버튼이 가는 곳이 올바르지 않습니다.');
       if (to === 'url' && !/^https:\/\/[^\s"'<>]+$/.test(url)) bad('바로가기 버튼의 주소는 https:// 로 시작해야 합니다.');
-      return { label, to, art: ['gym', 'study', 'golf', 'locker', 'list', 'sky'].includes(art) ? art : 'sky', ...(to === 'url' ? { url } : {}) };
+      return { label, to, art: ['gym', 'study', 'golf', 'locker', 'glocker', 'combo', 'list', 'sky'].includes(art) ? art : 'sky', ...(to === 'url' ? { url } : {}) };
     });
   }
   let hero;    // 첫 화면 카드뉴스 사진: 이 단지에 올려 둔 사진 번호만 받는다
