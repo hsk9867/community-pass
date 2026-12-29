@@ -18,7 +18,8 @@ r = await u('POST', 'apply', { ...P, itemId: 'golf-1', name: '가족1' }); ok('�
 r = await u('POST', 'apply', { ...P, itemId: 'golf-1', name: '가족2' }); ok('그 뒤 세대원은 금액 0', r.s === 200 && r.j.amount === 0, r);
 r = await ad('GET', 'admin/apps'); const rows = r.j.filter((a) => a.userId === 'househead1');
 ok('관리자 목록: 결제 3건(9만원) + 결제 없음 2건', rows.length === 5 && rows.filter((a) => a.amount > 0).length === 3 && rows.reduce((s, a) => s + a.amount, 0) === 90000, rows.map((a) => [a.name, a.amount]));
-r = await ad('POST', 'admin/export', { kind: 'apps', keys: rows.map((a) => a.no), reason: '시험' }); ok('엑셀 자료에도 세대원 금액 0, 단가는 남음', r.s === 200 && r.j.filter((a) => a.amount === 0 && a.price === 30000).length === 2, r.j && r.j.map((a) => [a.name, a.amount, a.price]));
+ok('관리자 목록: 세대주·세대원 표시', rows.find((a) => a.name === '세대주').who === '세대주' && rows.filter((a) => a.who === '세대원').length === 3 && rows.find((a) => a.name === '남의이름').who === '', rows.map((a) => [a.name, a.who]));
+r = await ad('POST', 'admin/export', { kind: 'apps', keys: rows.map((a) => a.no), reason: '시험' }); ok('엑셀 자료에도 세대원 금액 0, 단가는 남음', r.s === 200 && r.j.filter((a) => a.amount === 0 && a.price === 30000).length === 2 && r.j.filter((a) => a.who === '세대원').length === 3, r.j && r.j.map((a) => [a.name, a.amount, a.price]));
 // 세대원으로 가입한 회원·세대 구분 없는 회원은 해당 없음
 const m = jar(H); await m('POST', 'signup', { agree: true, id: 'housememb1', password: 'test-pass-1234', name: '세대원회원', dong: '102', ho: '301', phone: '01040000002', birth: '', role: 'member' });
 r = await m('POST', 'apply', { ...P, itemId: 'gym-family', name: '세대원회원', phone: '01040000002' }); r = await m('POST', 'apply', { ...P, itemId: 'gym-family', name: '가족1', phone: '01040000002' }); ok('세대주가 아닌 회원은 가족 이름으로 신청해도 금액 부과', r.s === 200 && r.j.amount === 30000, r);

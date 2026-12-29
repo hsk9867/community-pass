@@ -77,7 +77,7 @@ CP.ready.then(function () {
     var l = filtered();
     $('tbl').innerHTML = l.length ? '<p class="cnt">조회 ' + l.length + '건 · 합계 <b class="num">' + won(l.filter(function (a) { return a.status !== '취소'; }).reduce(function (s, a) { return s + (a.amount || 0); }, 0)) + '</b> (취소 제외)</p><div class="tw"><table><thead><tr><th>신청일시</th><th>신청번호</th><th>이용권</th><th>회원 아이디</th><th>이용자</th><th>동·호</th><th>연락처</th><th>생년월일</th><th>금액</th><th>상태</th><th>남긴 말</th><th></th></tr></thead><tbody>' +
       l.map(function (a) {
-        return '<tr><td class="num">' + esc(a.createdAt) + '</td><td class="num">' + esc(a.no) + '</td><td>' + esc(a.itemName) + (a.qty > 1 ? ' ×' + a.qty : '') + '</td><td>' + esc(a.userId || '') + '</td><td><b>' + esc(a.name) + '</b></td><td class="num">' + esc(a.dong) + '동 ' + esc(a.ho) + '호</td><td class="num"><span class="ph">' + esc(a.phone) + '</span>' + revealBtn('app', a.no) + '</td><td class="num bd">' + esc(a.birth || '') + '</td><td class="num">' + (!a.amount && a.price > 0 ? '<small style="color:var(--ink3)">세대원 · 결제 없음</small>' : won(a.amount)) + '</td>' +
+        return '<tr><td class="num">' + esc(a.createdAt) + '</td><td class="num">' + esc(a.no) + '</td><td>' + esc(a.itemName) + (a.qty > 1 ? ' ×' + a.qty : '') + '</td><td>' + esc(a.userId || '') + '</td><td><b>' + esc(a.name) + '</b>' + (a.who ? ' <span style="display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:4px;' + (a.who === '세대주' ? 'background:#eaf1ff;color:#1d4fd8' : 'background:#f1f2f5;color:#4a4d55') + '">' + esc(a.who) + '</span>' : '') + '</td><td class="num">' + esc(a.dong) + '동 ' + esc(a.ho) + '호</td><td class="num"><span class="ph">' + esc(a.phone) + '</span>' + revealBtn('app', a.no) + '</td><td class="num bd">' + esc(a.birth || '') + '</td><td class="num">' + (!a.amount && a.price > 0 ? '<small style="color:var(--ink3)">세대원 · 결제 없음</small>' : won(a.amount)) + '</td>' +
           '<td><select class="stsel ' + ST[a.status] + '" data-no="' + esc(a.no) + '">' + CP.STATUS.map(function (s) { return '<option' + (s === a.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></td><td class="memo">' + esc(a.memo || '') + '</td><td><button class="del" data-del="' + esc(a.no) + '">삭제</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">조건에 맞는 신청 내역이 없습니다.</div>';
     bindReveal($('tbl'));
@@ -93,10 +93,10 @@ CP.ready.then(function () {
     if (!window.XLSX) return toast('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
     var why = askReason(); if (!why) return;
     CP.exportRows('apps', keys, why).then(function (l) {
-    var head = ['신청번호', '신청일시', '시설', '이용권', '이용기간', '수량', '금액', '결제', '이용자', '동', '호', '연락처', '생년월일', '상태', '남긴 말', '회원 아이디'];
-    var rows = l.map(function (a) { return [a.no, a.createdAt, a.catName || '', a.itemName, a.period || '', a.qty || 1, a.amount || 0, !a.amount && a.price > 0 ? '세대원 (결제 없음)' : '결제', a.name, a.dong, a.ho, a.phone, a.birth || '', a.status, a.memo || '', a.userId || '']; });
+    var head = ['신청번호', '신청일시', '시설', '이용권', '이용기간', '수량', '금액', '결제', '이용자', '세대 구분', '동', '호', '연락처', '생년월일', '상태', '남긴 말', '회원 아이디'];
+    var rows = l.map(function (a) { return [a.no, a.createdAt, a.catName || '', a.itemName, a.period || '', a.qty || 1, a.amount || 0, !a.amount && a.price > 0 ? '세대원 (결제 없음)' : '결제', a.name, a.who || '', a.dong, a.ho, a.phone, a.birth || '', a.status, a.memo || '', a.userId || '']; });
     var ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
-    ws['!cols'] = [12, 17, 16, 34, 24, 6, 10, 16, 10, 7, 7, 15, 11, 9, 30, 14].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [12, 17, 16, 34, 24, 6, 10, 16, 10, 9, 7, 7, 15, 11, 9, 30, 14].map(function (w) { return { wch: w }; });
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: head.length - 1 } }) };
     for (var r = 1; r <= rows.length; r++) { var cell = ws[XLSX.utils.encode_cell({ r: r, c: 6 })]; if (cell) cell.z = '#,##0'; }
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '신청 내역');

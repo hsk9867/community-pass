@@ -341,9 +341,20 @@ async function adminLogin(env, req, b) {
   const tok = await newSession(env, 'admin', 'admin', ADMIN_TTL);
   return json({ ok: true, ...(tmp ? { mustChange: true } : {}) }, 200, { 'set-cookie': setCookie('cp_a', tok, true) });
 }
+/* 신청 줄의 이용자가 그 세대의 세대주인지 세대원인지 (관리자 목록·엑셀 표시용). 회원 이름·세대원 목록과 이름이 같을 때만 붙인다 */
+async function whoOf(env) {
+  const names = {}; ((await env.DB.prepare('SELECT id, name FROM cp_users ORDER BY id').all()).results || []).forEach((u) => (names[u.id] = u.name));
+  const hh = await hhAll(env);
+  return (a) => {
+    const h = hh[a.user_id]; if (!h || !h.role) return '';
+    const self = a.name === names[a.user_id];
+    if (h.role === 'head') return self ? '세대주' : h.family.some((m) => m.name === a.name) ? '세대원' : '';
+    return self ? '세대원' : '';
+  };
+}
 async function adminApps(env) {
-  const r = await env.DB.prepare('SELECT * FROM cp_apps ORDER BY created_at DESC').all();
-  return json((r.results || []).map((a) => masked(pubApp(a))));
+  const [r, who] = await Promise.all([env.DB.prepare('SELECT * FROM cp_apps ORDER BY created_at DESC').all(), whoOf(env)]);
+  return json((r.results || []).map((a) => ({ ...masked(pubApp(a)), who: who(a) })));
 }
 async function adminUsers(env) {
   const [u, n] = await Promise.all([env.DB.prepare('SELECT * FROM cp_users ORDER BY joined_at DESC').all(), env.DB.prepare("SELECT user_id, COUNT(*) n FROM cp_apps WHERE status!='취소' GROUP BY user_id").all()]);
@@ -370,11 +381,11 @@ async function adminExport(env, req, b) {
   const keys = Array.isArray(b.keys) ? b.keys.slice(0, 5000).map((k) => str(k, 20)) : [];
   if (!keys.length) bad('내려받을 항목이 없습니다.');
   const reason = str(b.reason, 100); if (!reason) bad('내려받는 이유를 적어 주십시오.');
-  const isUser = b.kind === 'users', rows = [], hh = isUser ? await hhAll(env) : {};
+  const isUser = b.kind === 'users', rows = [], hh = isUser ? await hhAll(env) : {}, who = isUser ? null : await whoOf(env);
   for (let i = 0; i < keys.length; i += 90) {
     const part = keys.slice(i, i + 90), q = part.map(() => '?').join(',');
     const r = await env.DB.prepare(isUser ? `SELECT * FROM cp_users WHERE id IN (${q})` : `SELECT * FROM cp_apps WHERE no IN (${q})`).bind(...part).all();
-    rows.push(...(r.results || []).map(isUser ? (x) => pubUser(x, false, hh[x.id] || { role: '', family: [] }) : pubApp));
+    rows.push(...(r.results || []).map(isUser ? (x) => pubUser(x, false, hh[x.id] || { role: '', family: [] }) : (x) => ({ ...pubApp(x), who: who(x) })));
   }
   await log(env, req, isUser ? '회원 엑셀 내려받기' : '신청 엑셀 내려받기', `${rows.length}건 · 이유: ${reason}`);
   return json(rows);
