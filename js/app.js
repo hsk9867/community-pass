@@ -271,7 +271,7 @@ CP.ready.then(function () {
     shell(''); var r = null; try { r = CP.user() ? JSON.parse(sessionStorage.getItem('cp_last')) : null; if (!CP.user()) sessionStorage.removeItem('cp_last'); } catch (e) {}   // 로그인한 본인에게만 보여 준다
     el.innerHTML = '<div class="wrap"><div class="form-wrap"><div class="done"><div class="ic">✓</div><h1>신청이 접수되었습니다</h1><p>관리자가 확인한 뒤 확정해 드립니다. 요금 납부는 확정 뒤 안내해 드립니다.</p></div>' +
       (r ? '<div class="box"><dl class="kv" style="border-top:0"><div><dt>신청번호</dt><dd class="num">' + esc(r.no) + '</dd></div><div><dt>이용권</dt><dd>' + esc(r.itemName) + '</dd></div><div><dt>이용기간</dt><dd>' + esc(r.period || '-') + '</dd></div><div><dt>이용자</dt><dd>' + esc(r.name) + ' · ' + esc(r.dong) + '동 ' + esc(r.ho) + '호</dd></div><div style="border-bottom:0"><dt>신청 금액</dt><dd class="num"><b>' + won(r.amount) + '</b></dd></div></dl></div>' : '') +
-      '<div class="row2"><a class="btn" href="list.html">다른 이용권 보기</a><a class="btn dark" href="mypage.html">신청내역 보기</a></div></div></div>';
+      '<div class="row2"><a class="btn" href="list.html">다른 이용권 보기</a><a class="btn dark" href="mypage.html">신청내역 보기</a></div><a class="btn full" href="index.html" style="margin-top:10px">홈으로 가기</a></div></div>';
   };
 
   /* ---------- 로그인 ---------- */
