@@ -252,7 +252,7 @@ CP.ready.then(function () {
     drawHero();
     /* 첫 화면 바로가기 버튼: 추가·삭제·순서. '설정 저장'을 눌러야 사이트에 반영된다 */
     var TO = [['list', '전체 이용권']].concat(C.cats.map(function (c) { return ['cat:' + c.id, c.short + ' 이용권']; }), [['mypage', '마이페이지'], ['consult:pt', 'PT 상담 신청 창'], ['consult:pilates', '필라테스 상담 신청 창'], ['consult:trial', '무료체험 신청 창'], ['guide', '이용 안내'], ['faq', '자주 묻는 질문'], ['url', '다른 사이트 주소 (직접 입력)']]);
-    var ART = [['gym', '헬스장 사진'], ['study', '독서실 사진'], ['golf', '골프연습장 사진'], ['locker', '라커 사진'], ['combo', '헬스+골프 사진'], ['list', '문서 그림'], ['sky', '건물 그림']];
+    var ART = [['gym', '헬스장 사진'], ['study', '독서실 사진'], ['golf', '골프연습장 사진'], ['locker', '라커 사진'], ['combo', '헬스+골프 사진'], ['pt', 'PT 상담 사진'], ['pilates', '필라테스 사진'], ['trial', '상담·체험 사진'], ['list', '문서 그림'], ['sky', '건물 그림']];
     var opt = function (L, v) { return L.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
     function drawQuick() {
       var Q = C.quick;

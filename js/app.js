@@ -21,9 +21,9 @@ CP.ready.then(function () {
   };
   /* 시설 사진 (이용권에 따로 올린 사진이 없으면 시설별 기본 사진) */
   /* 화면에 그대로 들어가는 분류 값은 정해 둔 것만 쓴다 (저장된 값이 이상해도 화면에 끼어들지 못하게) */
-  IC.glocker = IC.locker; IC.combo = IC.gym;
+  IC.glocker = IC.locker; IC.combo = IC.gym; IC.pt = IC.gym; IC.pilates = IC.gym; IC.trial = IC.list;
   var KIND_OK = function (k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(IC, k); };
-  var PH = { gym: 'img/photo-gym.jpg', study: 'img/photo-study.jpg', golf: 'img/photo-golf.jpg', locker: 'img/photo-locker2.jpg', glocker: 'img/photo-locker2.jpg', combo: 'img/photo-combo.jpg' };
+  var PH = { gym: 'img/photo-gym.jpg', study: 'img/photo-study.jpg', golf: 'img/photo-golf.jpg', locker: 'img/photo-locker2.jpg', glocker: 'img/photo-locker2.jpg', combo: 'img/photo-combo.jpg', pt: 'img/photo-pt.jpg', pilates: 'img/photo-pilates.jpg', trial: 'img/photo-trial.jpg' };
   /* 이용권이 하나도 없는 시설은 메뉴에서 뺀다 (단지마다 운영하는 시설이 다르다) */
   var liveCats = function () { var l = C.cats.filter(function (c) { return shown().some(function (i) { return i.cat === c.id; }); }); return l.length ? l : C.cats; };
   function art(kind, photo) { if (!KIND_OK(kind)) kind = 'list'; if (photo && !/^(img\/[A-Za-z0-9._-]+|api\/img\?id=[a-f0-9]{16})$/.test(String(photo))) photo = ''; photo = photo || PH[kind]; return photo ? '<div class="art ph-' + kind + '" style="background-image:url(\'' + esc(photo) + '\')"></div>' : '<div class="art ' + kind + '">' + (IC[kind] || '') + '</div>'; }
@@ -108,7 +108,7 @@ CP.ready.then(function () {
       return href ? ['', k.label, href, IC[k.art] ? k.art : 'sky', to === 'url'] : null;
     }).filter(Boolean);
     /* 상담·체험 신청: 관리자가 바로가기에 따로 넣지 않은 것은 끝에 자동으로 붙인다 (기본 설정에서 끄면 모두 사라진다) */
-    if (S.consult !== false) CONSULT.forEach(function (c) { if (!quick.some(function (k) { return k[5] === c[0]; })) quick.push(['', c[1], '#', c[0] === 'trial' ? 'list' : 'gym', false, c[0]]); });
+    if (S.consult !== false) CONSULT.forEach(function (c) { if (!quick.some(function (k) { return k[5] === c[0]; })) quick.push(['', c[1], '#', c[0], false, c[0]]); });
     el.innerHTML = '<div class="wrap"><div class="top"><div class="hero" id="hero">' +
       slides.map(function (s, i) { return '<div class="slide' + (i ? '' : ' on') + (s[6] ? ' photo' : '') + (s[7] ? '' : ' plain') + (s[8] ? ' up' : '') + '">' + art(s[0], s[6]) + (s[7] ? '' : '</div>') + (s[7] ? '' : '<!--') + '<div class="tx"' + (s[0] === 'gym' || s[6] ? ' style="color:#fff"' : '') + '><small>' + esc(s[1]) + '</small><h1>' + esc(s[2]).replace(/\n/g, '<br>') + '</h1><a class="btn ' + (s[0] === 'gym' || s[6] ? '' : 'dark') + '" href="' + s[4] + '">' + esc(s[5]) + ' →</a></div></div>' + (s[7] ? '' : '-->'); }).join('') +
       '<div class="nav"' + (slides.length < 2 ? ' hidden' : '') + '><button id="hp" aria-label="이전">‹</button><span class="num" id="hn">01 / 0' + slides.length + '</span><button id="hx" aria-label="다음">›</button></div></div>' +
