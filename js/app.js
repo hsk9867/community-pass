@@ -50,7 +50,7 @@ CP.ready.then(function () {
     $('mbtn').onclick = function () { d.classList.toggle('on'); };
     document.querySelectorAll('[data-lo]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); try { sessionStorage.removeItem('cp_last'); } catch (e2) {} CP.signout().then(function () { location.href = 'index.html'; }); }; });
     var f = document.createElement('footer'); f.className = 'ft';
-    f.innerHTML = '<div class="wrap"><div class="links"><a href="index.html#guide">이용 안내</a><a href="index.html#faq">자주 묻는 질문</a><a href="mypage.html">마이페이지</a><a href="cancel.html">해지신청서</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="admin.html">관리자</a></div>' +
+    f.innerHTML = '<div class="wrap"><div class="links"><a href="index.html#guide">이용 안내</a><a href="index.html#faq">자주 묻는 질문</a><a href="mypage.html">마이페이지</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="admin.html">관리자</a></div>' +
       '<p><b>' + esc(S.name) + '</b>' + (S.phone ? ' · 문의 ' + esc(S.phone) : '') + '</p>' + (S.bizInfo ? '<p>' + esc(S.bizInfo) + '</p>' : '') + '<p>© ' + new Date().getFullYear() + ' ' + esc(S.name) + '</p></div>';
     document.body.appendChild(f);
     var fab = document.createElement('div'); fab.className = 'fab';
@@ -101,17 +101,19 @@ CP.ready.then(function () {
     var slides = (HS.length ? HS.map(function (id) { return 'api/img?id=' + id; }) : ['img/hero-2.jpg']).map(function (src, i) {
       return ['sky', S.tagline, S.name + '\n이용권 신청', S.openNote, 'list.html', '이용권 보러 가기', src, i === 0 && (!C.hero || C.hero.text !== false), HS.length > 0];
     });
-    var QTO = { list: 'list.html', mypage: 'mypage.html', cancel: 'cancel.html', guide: '#guide', faq: '#faq' };
+    var QTO = { list: 'list.html', mypage: 'mypage.html', guide: '#guide', faq: '#faq' };
     var quick = (C.quick || []).map(function (k) {
       var to = String(k.to || ''), href = to.indexOf('cat:') === 0 ? 'list.html?cat=' + encodeURIComponent(to.slice(4)) : to === 'url' ? (/^https:\/\/[^\s"'<>]+$/.test(k.url || '') ? k.url : '') : (QTO[to] || '');
+      if (to.indexOf('consult:') === 0) return S.consult !== false && CONSULT.some(function (c) { return c[0] === to.slice(8); }) ? ['', k.label, '#', IC[k.art] ? k.art : 'sky', false, to.slice(8)] : null;
       return href ? ['', k.label, href, IC[k.art] ? k.art : 'sky', to === 'url'] : null;
     }).filter(Boolean);
+    /* 상담·체험 신청: 관리자가 바로가기에 따로 넣지 않은 것은 끝에 자동으로 붙인다 (기본 설정에서 끄면 모두 사라진다) */
+    if (S.consult !== false) CONSULT.forEach(function (c) { if (!quick.some(function (k) { return k[5] === c[0]; })) quick.push(['', c[1], '#', c[0] === 'trial' ? 'list' : 'gym', false, c[0]]); });
     el.innerHTML = '<div class="wrap"><div class="top"><div class="hero" id="hero">' +
       slides.map(function (s, i) { return '<div class="slide' + (i ? '' : ' on') + (s[6] ? ' photo' : '') + (s[7] ? '' : ' plain') + (s[8] ? ' up' : '') + '">' + art(s[0], s[6]) + (s[7] ? '' : '</div>') + (s[7] ? '' : '<!--') + '<div class="tx"' + (s[0] === 'gym' || s[6] ? ' style="color:#fff"' : '') + '><small>' + esc(s[1]) + '</small><h1>' + esc(s[2]).replace(/\n/g, '<br>') + '</h1><a class="btn ' + (s[0] === 'gym' || s[6] ? '' : 'dark') + '" href="' + s[4] + '">' + esc(s[5]) + ' →</a></div></div>' + (s[7] ? '' : '-->'); }).join('') +
       '<div class="nav"' + (slides.length < 2 ? ' hidden' : '') + '><button id="hp" aria-label="이전">‹</button><span class="num" id="hn">01 / 0' + slides.length + '</span><button id="hx" aria-label="다음">›</button></div></div>' +
-      '<div class="qgrid"' + (quick.length ? ' style="--qn:' + Math.min(quick.length, 6) + '"' : ' hidden') + '>' + quick.map(function (k) { return '<a class="qcard" href="' + esc(k[2]) + '"' + (k[4] ? ' target="_blank" rel="noopener"' : '') + '><b>' + esc(k[1]) + '</b><div class="cir">' + art(k[3]) + '</div></a>'; }).join('') + '</div></div>' +
+      '<div class="qgrid"' + (quick.length ? ' style="--qn:' + Math.min(quick.length, 6) + '"' : ' hidden') + '>' + quick.map(function (k) { return '<a class="qcard" href="' + esc(k[2]) + '"' + (k[4] ? ' target="_blank" rel="noopener"' : '') + (k[5] ? ' data-ck="' + k[5] + '"' : '') + '><b>' + esc(k[1]) + '</b><div class="cir">' + art(k[3]) + '</div></a>'; }).join('') + '</div></div>' +
 
-      (S.consult === false ? '' : '<div class="consult" id="consult"><div><b>상담·체험 신청</b><p>이름과 연락처를 남기시면 담당 선생님 배정 후 연락드립니다.</p></div><div class="cbtns">' + CONSULT.map(function (k) { return '<button class="btn dark" type="button" data-ck="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div></div>') +
 
       '<div class="strip"><div><b>신청한 이용권,<br>마이페이지에서 바로 확인하세요</b></div><a class="btn dark" href="' + (ME ? 'mypage.html' : 'login.html') + '">' + (ME ? '내 신청내역 보기' : '로그인하고 신청하기') + '</a></div>' +
 
@@ -122,7 +124,7 @@ CP.ready.then(function () {
       '<section class="sec" id="faq"><div class="sec-h"><div><h2>자주 묻는 질문</h2></div></div><div class="faq">' + C.faqs.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><div class="a">' + esc(f.a) + '</div></details>'; }).join('') + '</div></section></div>';
     var cur = 0, sl = el.querySelectorAll('.slide'), go = function (n) { cur = (n + sl.length) % sl.length; sl.forEach(function (s, i) { s.classList.toggle('on', i === cur); }); $('hn').textContent = '0' + (cur + 1) + ' / 0' + sl.length; };
     var timer = sl.length > 1 ? setInterval(function () { go(cur + 1); }, 5500) : 0, stop = function () { clearInterval(timer); };
-    el.querySelectorAll('[data-ck]').forEach(function (b) { b.onclick = function () { consultForm(b.dataset.ck, b.textContent); }; });
+    el.querySelectorAll('[data-ck]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); consultForm(b.dataset.ck, (b.querySelector('b') || b).textContent); }; });
     $('hp').onclick = function () { stop(); go(cur - 1); }; $('hx').onclick = function () { stop(); go(cur + 1); };
   };
 
@@ -366,15 +368,15 @@ CP.ready.then(function () {
     if (!ME) return needLogin();
     shell('');
     var pick = new URLSearchParams(location.search).get('no') || '', K = Math.floor(+S.keepMonths) || 0, KB = Math.floor(+S.keepMonthsBig) || 0;
-    el.innerHTML = '<div class="wrap"><div class="form-wrap" style="max-width:640px"><div class="page-h" style="padding-top:0"><h1>해지신청서</h1><p><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p></div><div id="cf"></div></div></div>';
+    el.innerHTML = '<div class="wrap"><div class="form-wrap" style="max-width:640px"><div class="page-h" style="padding-top:0"><h1>해지 신청</h1><p><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p></div><div id="cf"></div></div></div>';
     CP.myApps().then(function (l) {
       var act = l.filter(function (a) { return a.status === '신청' || a.status === '확정'; }), sent = l.filter(function (a) { return a.status === '취소요청'; });
       var open = act.filter(function (a) { return !a.cancelFrom; });
-      if (!open.some(function (a) { return a.no === pick; })) pick = open.length === 1 ? open[0].no : '';
+      if (!open.some(function (a) { return a.no === pick; })) pick = '';
       var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
       $('cf').innerHTML = (K ? '<p class="note" style="background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;color:#6b4e00;margin:0 0 14px">시설에 처음 가입하신 경우 가입일부터 <b>' + K + '개월</b>이 지난 뒤에 해지 신청을 하실 수 있습니다.' + (KB > K ? ' 같은 시설을 이용하는 가족이 4인 이상이면 <b>' + KB + '개월</b>입니다.' : '') + '</p>' : '') +
         (sent.length ? '<div class="box" style="margin-bottom:14px"><h2 style="font-size:15px;margin-bottom:8px">접수된 해지 신청</h2>' + sent.map(function (a) { return '<p class="note" style="margin:4px 0">' + esc(a.itemName) + ' · 이용자 ' + esc(a.name) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span></p>'; }).join('') + '</div>' : '') +
-        (act.length ? '<form class="box" id="xf" novalidate><div class="f"><label>해지할 이용권</label>' + act.map(function (a) {
+        (act.length ? '<form class="box" id="xf" novalidate><div class="f"><label>해지할 이용권 <i>*</i></label><small style="display:block;color:var(--ink2);margin:-2px 0 8px">신청하신 내역 가운데 해지할 이용권을 골라 주십시오.</small>' + act.map(function (a) {
           return '<label class="agree" style="align-items:flex-start' + (a.cancelFrom ? ';opacity:.55' : '') + '"><input type="radio" name="no" value="' + esc(a.no) + '"' + (a.cancelFrom ? ' disabled' : '') + (a.no === pick ? ' checked' : '') + '><span><b>' + esc(a.itemName) + '</b><br><small>이용자 ' + esc(a.name) + ' · 신청일 ' + esc(String(a.createdAt).slice(0, 10)) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span>' + (a.cancelFrom ? '<br><b>' + esc(a.cancelFrom) + '부터 해지 신청 가능</b>' : '') + '</small></span></label>';
         }).join('') + '</div>' +
           '<div class="f"><label>해지 희망일</label><input name="want" type="date" min="' + today + '"></div>' +
@@ -405,10 +407,11 @@ CP.ready.then(function () {
       '<div class="tabs"><button class="tab on" data-t="o">신청내역</button><button class="tab" data-t="i">내 정보</button></div><div id="mp" style="padding-top:14px"></div></div></div>';
     function orders() {
       CP.myApps().then(function (l) {
-        $('mp').innerHTML = l.length ? l.map(function (a) {
+        var any = l.some(function (a) { return a.status === '신청' || a.status === '확정'; });
+        $('mp').innerHTML = l.length ? (any ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px"><small style="color:var(--ink2)">해지하실 이용권은 해지 신청에서 골라 주십시오.</small><a class="btn sm" id="gocancel" href="cancel.html" style="flex:none">해지 신청</a></div>' : '') + l.map(function (a) {
           var can = a.status === '신청' || a.status === '확정';
           return '<div class="ord"><div><small class="num">' + esc(a.createdAt) + ' · 신청번호 ' + esc(a.no) + '</small><h3>' + esc(a.itemName) + '</h3><small>이용자 ' + esc(a.name) + ' · ' + esc(a.period || '') + ' · ' + a.qty + '장 · <span class="num">' + won(a.amount) + '</span></small></div><span class="st ' + ST[a.status] + '">' + esc(a.status) + '</span>' +
-            (can ? '<div class="a">' + (a.cancelFrom ? '<small class="num" style="color:var(--sub,#6b7280)">해지 신청은 ' + esc(a.cancelFrom) + '부터</small>' : '<a class="btn sm" href="cancel.html?no=' + encodeURIComponent(a.no) + '">해지 신청</a>') + '</div>' : '') + '</div>';
+            (can && a.cancelFrom ? '<div class="a"><small class="num" style="color:var(--sub,#6b7280)">해지 신청은 ' + esc(a.cancelFrom) + '부터</small></div>' : '') + '</div>';
         }).join('') : '<div class="empty">아직 신청한 이용권이 없습니다.<br><a class="btn dark sm" href="list.html" style="margin-top:14px">이용권 보러 가기</a></div>';
       });
     }
