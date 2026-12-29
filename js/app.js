@@ -43,9 +43,9 @@ CP.ready.then(function () {
     var h = document.createElement('header'); h.className = 'hd';
     h.innerHTML = '<div class="wrap"><a class="logo" href="index.html"><span>' + esc(S.name) + '</span></a>' +
       '<div class="r">' + (ME ? '<a class="pill keep" href="mypage.html"><b style="font-weight:700;margin-right:3px">' + esc(ME.name) + '</b>님</a><button class="pill" data-lo>로그아웃</button>'
-        : '<a class="pill" href="login.html">로그인</a><a class="pill dark keep" href="join.html">회원가입</a>') + '<button class="menu-btn" id="mbtn" aria-label="메뉴"><span></span></button></div></div>';
+        : '<a class="pill dark keep" href="login.html">로그인</a>') + '<button class="menu-btn" id="mbtn" aria-label="메뉴"><span></span></button></div></div>';
     var d = document.createElement('div'); d.className = 'drawer'; d.id = 'drawer';
-    d.innerHTML = nav + (ME ? '<a href="mypage.html">마이페이지 · 신청내역</a><a href="#" data-lo>로그아웃</a>' : '<a href="login.html">로그인</a><a href="join.html">회원가입</a>') + '<a href="index.html#guide">이용 안내</a>';
+    d.innerHTML = nav + (ME ? '<a href="mypage.html">마이페이지 · 신청내역</a><a href="#" data-lo>로그아웃</a>' : '<a href="login.html">로그인</a>') + '<a href="index.html#guide">이용 안내</a>';
     document.body.prepend(d); document.body.prepend(h);
     $('mbtn').onclick = function () { d.classList.toggle('on'); };
     document.querySelectorAll('[data-lo]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); try { sessionStorage.removeItem('cp_last'); } catch (e2) {} CP.signout().then(function () { location.href = 'index.html'; }); }; });
@@ -113,7 +113,7 @@ CP.ready.then(function () {
 
       (S.consult === false ? '' : '<div class="consult" id="consult"><div><b>상담·체험 신청</b><p>이름과 연락처를 남기시면 담당 선생님 배정 후 연락드립니다.</p></div><div class="cbtns">' + CONSULT.map(function (k) { return '<button class="btn dark" type="button" data-ck="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div></div>') +
 
-      '<div class="strip"><div><b>신청한 이용권,<br>마이페이지에서 바로 확인하세요</b></div><a class="btn dark" href="' + (ME ? 'mypage.html' : 'join.html') + '">' + (ME ? '내 신청내역 보기' : '회원가입하고 신청하기') + '</a></div>' +
+      '<div class="strip"><div><b>신청한 이용권,<br>마이페이지에서 바로 확인하세요</b></div><a class="btn dark" href="' + (ME ? 'mypage.html' : 'login.html') + '">' + (ME ? '내 신청내역 보기' : '로그인하고 신청하기') + '</a></div>' +
 
       '<section class="sec" id="guide"><div class="sec-h"><div><h2>이용 안내</h2></div></div>' +
       '<ol class="steps"><li><b>회원가입</b><p>이름, 동·호수, 연락처로 한 번만 가입합니다.</p></li><li><b>이용권 신청</b><p>이용할 시설과 달을 골라 신청합니다.</p></li><li><b>관리자 확인</b><p>확인이 끝나면 상태가 "확정"으로 바뀝니다.</p></li><li><b>시설 이용</b><p>첫 방문 때 출입 등록 후 이용합니다.</p></li></ol>' +
@@ -282,7 +282,7 @@ CP.ready.then(function () {
     el.innerHTML = '<div class="wrap"><form class="form-wrap auth" id="lf" novalidate><div class="page-h" style="padding-top:0;text-align:center"><h1>로그인</h1><p>' + (q('next') ? '이용권 신청은 로그인 후 이용할 수 있습니다.' : '입주민 회원 아이디로 로그인해 주십시오.') + '</p></div>' +
       '<div class="box" style="margin-top:18px"><div class="f"><label>아이디</label><input name="id" autocomplete="username" autocapitalize="none"></div><div class="f"><label>비밀번호</label><input name="pw" type="password" autocomplete="current-password"></div>' +
       '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark full" type="submit">로그인</button></div>' +
-      '<p style="text-align:center;color:var(--ink2);font-size:14.5px">아직 회원이 아니신가요? <a href="join.html?next=' + encodeURIComponent(next) + '" style="font-weight:700;text-decoration:underline">회원가입</a></p></form></div>';
+      '<div class="box" style="text-align:center"><p style="color:var(--ink2);font-size:14.5px;margin:0 0 12px">아직 회원이 아니신가요?</p><a class="btn full" href="join.html?next=' + encodeURIComponent(next) + '">회원가입하기</a></div></form></div>';
     var f = $('lf');
     f.onsubmit = function (e) {
       e.preventDefault();
