@@ -62,6 +62,34 @@ CP.ready.then(function () {
 
   var P = {};
 
+  /* ---------- 상담·체험 신청 창 (로그인 없이 이름·연락처만) ---------- */
+  var CONSULT = [['pt', 'PT 상담'], ['pilates', '필라테스 상담'], ['trial', '무료체험 신청']];
+  function consultForm(kind, label) {
+    var m = document.createElement('div'); m.className = 'cmodal';
+    var hy = function (p) { var d = String(p || '').replace(/\D/g, ''); return d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d; };
+    m.innerHTML = '<form class="cbox" novalidate><h2>' + esc(label) + '</h2><p class="cnote">이름과 연락처를 남겨 주세요.<br>신청하시면 <b>담당 선생님 배정 후 연락드립니다.</b></p>' +
+      '<div class="f"><label>이름 <i>*</i></label><input name="name" maxlength="20" autocomplete="name" value="' + esc(ME ? ME.name : '') + '"></div>' +
+      '<div class="f"><label>연락처 <i>*</i></label><input name="phone" inputmode="tel" maxlength="13" autocomplete="tel" placeholder="010-0000-0000" value="' + esc(ME ? hy(ME.phone) : '') + '"></div>' +
+      '<div class="f"><label>남기실 말씀 <span style="font-weight:400;color:var(--ink3)">(선택)</span></label><textarea name="memo" maxlength="200" placeholder="연락받기 편한 시간 등"></textarea></div>' +
+      '<label class="cagree"><input type="checkbox" name="agree"><span>상담·체험 안내 연락을 위해 이름과 연락처를 수집·이용하는 데 동의합니다. 접수일부터 6개월 뒤 삭제합니다. <a href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a></span></label>' +
+      '<p class="cerr" role="alert"></p><div class="crow"><button class="btn" type="button" data-x>닫기</button><button class="btn dark" type="submit">신청하기</button></div></form>';
+    document.body.appendChild(m);
+    var f = m.querySelector('form'), err = m.querySelector('.cerr'), close = function () { m.remove(); };
+    m.onclick = function (e) { if (e.target === m || e.target.hasAttribute('data-x')) close(); };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var name = f.name.value.trim(), phone = f.phone.value.replace(/\D/g, '');
+      if (!name) { err.textContent = '이름을 적어 주세요.'; return; }
+      if (!/^01\d{8,9}$/.test(phone)) { err.textContent = '연락처를 정확히 적어 주세요.'; return; }
+      if (!f.agree.checked) { err.textContent = '개인정보 수집·이용에 동의해 주세요.'; return; }
+      var b = f.querySelector('[type=submit]'); b.disabled = true; err.textContent = '';
+      CP.consult({ kind: kind, name: name, phone: phone, memo: f.memo.value.trim(), agree: true }).then(function () {
+        f.innerHTML = '<h2>신청이 접수되었습니다</h2><p class="cnote"><b>' + esc(label) + '</b> 신청을 받았습니다.<br>담당 선생님 배정 후 남겨 주신 연락처로 연락드리겠습니다.</p><div class="crow"><button class="btn dark" type="button" data-x>확인</button></div>';
+      }).catch(function (e2) { b.disabled = false; err.textContent = e2.message; });
+    };
+    (f.name.value ? (f.phone.value ? f.memo : f.phone) : f.name).focus();
+  }
+
   /* ---------- 첫 화면 ---------- */
   P.home = function (el) {
     shell('');
@@ -80,6 +108,8 @@ CP.ready.then(function () {
       '<div class="nav"' + (slides.length < 2 ? ' hidden' : '') + '><button id="hp" aria-label="이전">‹</button><span class="num" id="hn">01 / 0' + slides.length + '</span><button id="hx" aria-label="다음">›</button></div></div>' +
       '<div class="qgrid"' + (quick.length ? ' style="--qn:' + Math.min(quick.length, 6) + '"' : ' hidden') + '>' + quick.map(function (k) { return '<a class="qcard" href="' + esc(k[2]) + '"' + (k[4] ? ' target="_blank" rel="noopener"' : '') + '><b>' + esc(k[1]) + '</b><div class="cir">' + art(k[3]) + '</div></a>'; }).join('') + '</div></div>' +
 
+      (S.consult === false ? '' : '<div class="consult" id="consult"><div><b>상담·체험 신청</b><p>이름과 연락처를 남기시면 담당 선생님 배정 후 연락드립니다.</p></div><div class="cbtns">' + CONSULT.map(function (k) { return '<button class="btn dark" type="button" data-ck="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div></div>') +
+
       '<div class="strip"><div><b>신청한 이용권,<br>마이페이지에서 바로 확인하세요</b></div><a class="btn dark" href="' + (ME ? 'mypage.html' : 'join.html') + '">' + (ME ? '내 신청내역 보기' : '회원가입하고 신청하기') + '</a></div>' +
 
       '<section class="sec" id="guide"><div class="sec-h"><div><h2>이용 안내</h2></div></div>' +
@@ -89,6 +119,7 @@ CP.ready.then(function () {
       '<section class="sec" id="faq"><div class="sec-h"><div><h2>자주 묻는 질문</h2></div></div><div class="faq">' + C.faqs.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><div class="a">' + esc(f.a) + '</div></details>'; }).join('') + '</div></section></div>';
     var cur = 0, sl = el.querySelectorAll('.slide'), go = function (n) { cur = (n + sl.length) % sl.length; sl.forEach(function (s, i) { s.classList.toggle('on', i === cur); }); $('hn').textContent = '0' + (cur + 1) + ' / 0' + sl.length; };
     var timer = sl.length > 1 ? setInterval(function () { go(cur + 1); }, 5500) : 0, stop = function () { clearInterval(timer); };
+    el.querySelectorAll('[data-ck]').forEach(function (b) { b.onclick = function () { consultForm(b.dataset.ck, b.textContent); }; });
     $('hp').onclick = function () { stop(); go(cur - 1); }; $('hx').onclick = function () { stop(); go(cur + 1); };
   };
 
@@ -196,9 +227,10 @@ CP.ready.then(function () {
       '<tr><td>회원가입 (필수)</td><td>아이디, 비밀번호, 이름, 세대 구분(세대주·세대원), 동·호수, 연락처</td><td>입주민 확인, 회원 관리, 문의 응대</td></tr>' +
       '<tr><td>회원가입 (선택)</td><td>생년월일</td><td>경로 할인 이용권 대상 확인</td></tr>' +
       '<tr><td>세대원 정보 (선택 · 세대주가 입력)</td><td>세대원 이름, 세대주와의 관계, 생년월일(선택), 연락처(선택)</td><td>같은 세대 이용자 확인, 이용권 신청 때 이용자 정보 채우기</td></tr>' +
-      '<tr><td>이용권 신청</td><td>이용자 이름, 동·호수, 연락처, 생년월일(선택), 남긴 말</td><td>신청 접수·확정 안내, 시설 출입 등록, 이용요금의 관리비 부과</td></tr></table>' +
+      '<tr><td>이용권 신청</td><td>이용자 이름, 동·호수, 연락처, 생년월일(선택), 남긴 말</td><td>신청 접수·확정 안내, 시설 출입 등록, 이용요금의 관리비 부과</td></tr>' +
+      '<tr><td>상담·체험 신청 (PT 상담, 필라테스 상담, 무료체험)</td><td>이름, 연락처, 남긴 말(선택)</td><td>담당 강사 배정, 상담·체험 안내 연락</td></tr></table>' +
       '<p>동의하지 않을 수 있습니다. 다만 필수 항목에 동의하지 않으면 회원가입과 이용권 신청을 할 수 없습니다.</p>' +
-      '<h2>2. 보관 기간과 파기</h2><ul><li>회원 정보: 회원 탈퇴 때까지 보관하고, 탈퇴하면 바로 삭제합니다.</li><li>이용권 신청 내역: 이용 기간이 끝난 뒤 ' + T('[보관 기간]') + ' 동안 보관합니다. (관리비 정산과 문의 확인용)</li></ul>' +
+      '<h2>2. 보관 기간과 파기</h2><ul><li>회원 정보: 회원 탈퇴 때까지 보관하고, 탈퇴하면 바로 삭제합니다.</li><li>이용권 신청 내역: 이용 기간이 끝난 뒤 ' + T('[보관 기간]') + ' 동안 보관합니다. (관리비 정산과 문의 확인용)</li><li>상담·체험 신청 내역: 접수일부터 6개월 보관한 뒤 자동으로 삭제합니다.</li></ul>' +
       '<p>보관 기간이 지난 정보는 복구할 수 없도록 삭제하고, 출력물은 분쇄하거나 소각합니다.</p>' +
       '<h2>3. 제3자 제공</h2><p>입주민의 개인정보를 외부에 제공하지 않습니다. 다만 법령에 따라 수사기관 등이 요청하는 경우는 예외로 합니다.</p>' +
       '<h2>4. 처리 위탁</h2><table><tr><th>받는 곳</th><th>맡기는 일</th></tr><tr><td>' + T('[시스템 운영 업체]') + '</td><td>이용권 신청 시스템 운영과 유지관리</td></tr><tr><td>Amazon Web Services (서울 리전)</td><td>사이트 운영 서버와 데이터 저장 (국내 서버에 저장)</td></tr><tr><td>Cloudflare, Inc. (미국)</td><td>접속 중계와 보안 (통신이 해외 서버를 거칠 수 있으며, 회원 정보를 저장하지 않음)</td></tr></table>' +

@@ -48,7 +48,7 @@ CP.ready.then(function () {
     $('logout').onclick = function () { CP.logout().then(function () { location.reload(); }, function () { location.reload(); }); };
     go('apps');
   }
-  function go(t) { tab = t; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); ({ apps: drawApps, users: drawUsers, items: drawItems, site: drawSite, logs: drawLogs })[t](); }
+  function go(t) { tab = t; document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); }); ({ apps: drawApps, consults: drawConsults, users: drawUsers, items: drawItems, site: drawSite, logs: drawLogs })[t](); }
 
   /* ---------- 신청 내역 ---------- */
   function filtered() {
@@ -174,12 +174,39 @@ CP.ready.then(function () {
     $('isave').onclick = function () { if (C.items.some(function (i) { return !String(i.name).trim(); })) return toast('이름이 비어 있는 이용권이 있습니다.'); save(); };
   }
 
+  /* ---------- 상담 신청: 첫 화면의 PT 상담·필라테스 상담·무료체험 신청으로 들어온 것 ---------- */
+  var CF = { kind: '', st: '' };
+  function drawConsults() {
+    CP.consults().then(function (l) {
+      var cnt = function (fn) { return l.filter(fn).length; };
+      var kinds = [['pt', 'PT 상담'], ['pilates', '필라테스 상담'], ['trial', '무료체험 신청']];
+      view.innerHTML = '<div class="kpis">' + [['전체', l.length], ['연락 전', cnt(function (x) { return x.status === '신청'; })], ['연락 완료', cnt(function (x) { return x.status === '연락완료'; })], ['무료체험', cnt(function (x) { return x.kind === 'trial'; })]].map(function (k) { return '<div><small>' + k[0] + '</small><b class="num">' + k[1] + '</b></div>'; }).join('') + '</div>' +
+        '<div class="bar"><select id="c-kind"><option value="">전체 종류</option>' + kinds.map(function (k) { return '<option value="' + k[0] + '">' + k[1] + '</option>'; }).join('') + '</select>' +
+        '<select id="c-st"><option value="">전체 상태</option><option value="신청">연락 전</option><option value="연락완료">연락 완료</option></select><span class="cnt" style="margin:0">접수 6개월 뒤 자동으로 삭제됩니다.' + (C.site.consult === false ? ' · 지금은 첫 화면에 신청 버튼을 숨겨 둔 상태입니다(기본 설정).' : '') + '</span></div><div id="ctbl"></div>';
+      var tbl = function () {
+        var r = l.filter(function (x) { return (!CF.kind || x.kind === CF.kind) && (!CF.st || x.status === CF.st); });
+        $('ctbl').innerHTML = r.length ? '<div class="tw"><table><thead><tr><th>접수 시각</th><th>종류</th><th>이름</th><th>연락처</th><th>남긴 말</th><th>상태</th><th></th></tr></thead><tbody>' + r.map(function (x) {
+          return '<tr><td class="num">' + esc(x.at) + '</td><td><b>' + esc(x.kindName) + '</b></td><td>' + esc(x.name) + '</td><td class="num"><span class="ph">' + esc(x.phone) + '</span> <button class="rv" data-cv="' + esc(x.key) + '">보기</button></td><td class="memo">' + esc(x.memo) + '</td>' +
+            '<td><select class="stsel ' + (x.status === '연락완료' ? 's2' : 's1') + '" data-cs="' + esc(x.key) + '"><option value="신청"' + (x.status === '신청' ? ' selected' : '') + '>연락 전</option><option value="연락완료"' + (x.status === '연락완료' ? ' selected' : '') + '>연락 완료</option></select></td>' +
+            '<td><button class="del" data-cd="' + esc(x.key) + '">삭제</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="cnt" style="padding:30px 0;text-align:center">들어온 상담·체험 신청이 없습니다.</p>';
+        $('ctbl').querySelectorAll('[data-cv]').forEach(function (b) { b.onclick = function () { CP.reveal('consult', b.dataset.cv).then(function (v) { b.closest('td').querySelector('.ph').textContent = String(v.phone).replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3'); b.remove(); }).catch(oops); }; });
+        $('ctbl').querySelectorAll('[data-cs]').forEach(function (s) { s.onchange = function () { CP.consultStatus(s.dataset.cs, s.value).then(function () { toast('상태를 바꿨습니다.'); drawConsults(); }).catch(oops); }; });
+        $('ctbl').querySelectorAll('[data-cd]').forEach(function (b) { b.onclick = function () { if (b.dataset.arm) { CP.consultRemove(b.dataset.cd).then(function () { toast('삭제했습니다.'); drawConsults(); }).catch(oops); return; } b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 삭제'; setTimeout(function () { delete b.dataset.arm; b.textContent = '삭제'; }, 4000); }; });
+      };
+      $('c-kind').value = CF.kind; $('c-st').value = CF.st;
+      $('c-kind').onchange = function () { CF.kind = this.value; tbl(); }; $('c-st').onchange = function () { CF.st = this.value; tbl(); };
+      tbl();
+    }).catch(oops);
+  }
+
   /* ---------- 기본 설정 ---------- */
   function drawSite() {
     var s = C.site, area = function (k, label, arr) { return '<label class="w4">' + label + '<small>한 줄에 하나씩</small><textarea id="s-' + k + '" style="min-height:120px">' + esc(arr.join('\n')) + '</textarea></label>'; };
     view.innerHTML = '<div class="it"><div class="g"><label class="w2">단지·시설 이름<input id="s-name" value="' + esc(s.name) + '"></label><label class="w2">한 줄 소개<input id="s-tagline" value="' + esc(s.tagline) + '"></label>' +
       '<label class="w2">문의 전화<input id="s-phone" value="' + esc(s.phone) + '"></label><label class="w2">신청 시작 안내<input id="s-openNote" value="' + esc(s.openNote) + '"></label>' +
-      '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label><label class="w2">최초 가입 유지 기간 (개월 · 0 = 제한 없음)<input id="s-keepMonths" type="number" min="0" max="36" value="' + (Math.floor(+s.keepMonths) || 0) + '"></label><p class="cnt w2" style="align-self:end;margin:0 0 10px">시설에 처음 가입한 날부터 이 기간이 지나야 입주민이 해지신청서를 낼 수 있습니다. 관리자는 신청 탭에서 언제든 상태를 바꿀 수 있습니다.</p>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
+      '<label class="w4">맨 아래 사업자 정보<input id="s-bizInfo" value="' + esc(s.bizInfo) + '"></label><label class="w2">최초 가입 유지 기간 (개월 · 0 = 제한 없음)<input id="s-keepMonths" type="number" min="0" max="36" value="' + (Math.floor(+s.keepMonths) || 0) + '"></label><p class="cnt w2" style="align-self:end;margin:0 0 10px">시설에 처음 가입한 날부터 이 기간이 지나야 입주민이 해지신청서를 낼 수 있습니다. 관리자는 신청 탭에서 언제든 상태를 바꿀 수 있습니다.</p>' +
+      '<label class="w4" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="s-consult" style="width:17px;height:17px"' + (s.consult === false ? '' : ' checked') + '> 첫 화면에 상담·체험 신청 버튼 보이기 (PT 상담 · 필라테스 상담 · 무료체험 신청)</label>' + area('notice', '신청 시 주의사항', C.notice) + area('refund', '취소 안내', C.refund) + '</div></div>' +
       '<div class="it" id="hbox"></div>' +
       '<div class="it" id="qbox"></div>' +
       '<div class="it"><div class="g"><label class="w4">관리자 비밀번호 바꾸기<small>영문과 숫자를 섞어 10자 이상. 바꾸면 다른 기기에 열려 있던 관리자 로그인은 모두 끊깁니다.</small></label><label class="w2">지금 비밀번호<input id="cpw" type="password" autocomplete="current-password"></label><label class="w2">새 비밀번호<input id="npw" type="password" autocomplete="new-password"></label>' +
@@ -252,6 +279,7 @@ CP.ready.then(function () {
       if (qbad) return toast(String(qbad.label || '').trim() ? '"' + qbad.label + '" 버튼의 주소는 https:// 로 시작해야 합니다.' : '이름이 비어 있는 바로가기 버튼이 있습니다.');
       C.quick.forEach(function (k) { k.label = String(k.label).trim(); });
       ['name', 'tagline', 'phone', 'openNote', 'bizInfo'].forEach(function (k) { s[k] = $('s-' + k).value.trim(); });
+      s.consult = $('s-consult').checked;
       s.keepMonths = Math.max(0, Math.min(36, Math.floor(+$('s-keepMonths').value) || 0));
       ['notice', 'refund'].forEach(function (k) { C[k] = $('s-' + k).value.split('\n').map(function (t) { return t.trim(); }).filter(Boolean); });
       save().then(function () { $('a-name').textContent = s.name + ' 관리자'; });

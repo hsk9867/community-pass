@@ -49,6 +49,7 @@
     /* ---------- 신청 ---------- */
     apply: function (rec) { return api('POST', 'apply', rec); },
     myApps: function () { return api('GET', 'my-apps'); },
+    consult: function (rec) { return api('POST', 'consult', rec); },
     requestCancel: function (no, want, reason) { return api('POST', 'cancel', { no: no, want: want || '', reason: reason || '' }); },
 
     /* ---------- 관리자 (모든 확인은 서버에서) ---------- */
@@ -67,6 +68,9 @@
     removeUser: function (id) { return api('POST', 'admin/remove-user', { id: id }); },
     resetUserPw: function (id) { return api('POST', 'admin/reset-user-pw', { id: id }); },
     setStatus: function (no, st) { return api('POST', 'admin/status', { no: no, status: st }); },
-    remove: function (no) { return api('POST', 'admin/remove', { no: no }); }
+    remove: function (no) { return api('POST', 'admin/remove', { no: no }); },
+    consults: function () { return api('GET', 'admin/consults'); },
+    consultStatus: function (key, st) { return api('POST', 'admin/consult-status', { key: key, status: st }); },
+    consultRemove: function (key) { return api('POST', 'admin/consult-remove', { key: key }); }
   };
 })();

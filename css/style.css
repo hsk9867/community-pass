@@ -281,3 +281,16 @@ button.tab { cursor: pointer; }
 .seg input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .famrow { border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 2px; margin-bottom: 12px; }
 .famh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14.5px; }
+
+/* 상담·체험 신청 (첫 화면 버튼 3개 + 신청 창) */
+.consult { margin-top: 28px; border: 1px solid var(--line); border-radius: var(--r); padding: 24px 28px; display: flex; align-items: center; gap: 18px; background: #fff; }
+.consult b { font-size: 18px; font-weight: 700; display: block; } .consult p { color: var(--ink2); font-size: 14px; margin-top: 4px; }
+.consult .cbtns { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; } .consult .cbtns .btn { height: 46px; padding: 0 18px; }
+.cmodal { position: fixed; inset: 0; z-index: 95; background: rgba(15,18,25,.55); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.cbox { background: #fff; border-radius: 18px; padding: 26px 22px 20px; width: 100%; max-width: 420px; margin: auto; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.cbox h2 { font-size: 20px; margin: 0 0 8px; } .cbox .cnote { font-size: 14.5px; color: var(--ink2); line-height: 1.7; margin: 0 0 16px; } .cbox .cnote b { color: var(--ink); }
+.cbox .f textarea { height: 76px; padding: 10px 14px; resize: vertical; } .cbox .f label small { font-weight: 400; color: var(--ink3); }
+.cagree { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--ink2); line-height: 1.6; } .cagree input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--ink); } .cagree a { text-decoration: underline; }
+.cerr { color: var(--warn); font-size: 14px; min-height: 20px; margin: 8px 0 6px; }
+.crow { display: flex; gap: 8px; } .crow .btn { flex: 1; height: 48px; }
+@media (max-width: 760px) { .consult { flex-direction: column; align-items: stretch; padding: 20px 18px; } .consult .cbtns { margin-left: 0; display: grid; grid-template-columns: 1fr; } }

@@ -332,6 +332,11 @@ async function adminUsers(env) {
   return json((u.results || []).map((x) => ({ ...masked(pubUser(x)), role: of(x.id).role, family: maskFamily(of(x.id).family), apps: cnt[x.id] || 0, lastLogin: stamp(x.last_login) })));
 }
 async function adminReveal(env, req, b) {
+  if (b.kind === 'consult') {
+    const x = await csOne(env, b.key);
+    await log(env, req, '연락처 보기', `상담 ${csName(x)} (${x.name})`);
+    return json({ phone: x.phone });
+  }
   if (b.kind === 'app') {
     const a = await env.DB.prepare('SELECT * FROM cp_apps WHERE no=?').bind(str(b.key, 20)).first(); if (!a) bad('없는 신청입니다.', 404);
     await log(env, req, '연락처 보기', `신청 ${a.no} (${a.name})`);
@@ -628,6 +633,52 @@ const SUPER = {
   'GET /api/super/logs': async (h) => adminLogs(h),
 };
 
+/* ---------- 상담·체험 신청 (2026-12-29) ----------
+   로그인 없이 이름·연락처만 받는다. 표를 늘리지 않고 cp_settings 의 'cs:<접수 시각>-<난수>' 줄에 둔다(세대원 정보 hh: 와 같은 방식).
+   단지 관리자가 '상담 신청' 탭에서 보고, 연락처는 가려서 보내며 '보기'는 기록을 남긴다. 접수 6개월 뒤 자동으로 지운다. */
+const CONSULT = { pt: 'PT 상담', pilates: '필라테스 상담', trial: '무료체험 신청' };
+const CONSULT_ST = ['신청', '연락완료'];
+const KEEP_CONSULT = 180 * DAY;
+const CS_KEY = /^cs:\d{13}-[a-f0-9]{8}$/;
+const csAll = async (env) => ((await env.DB.prepare("SELECT k, v FROM cp_settings WHERE k LIKE 'cs:%'").all()).results || [])
+  .map((r) => { try { return { ...JSON.parse(r.v), key: r.k }; } catch { return null; } }).filter((x) => x && CS_KEY.test(x.key)).sort((a, b) => b.at - a.at);
+async function csOne(env, k) {
+  const key = String(k || ''); if (!CS_KEY.test(key)) bad('없는 신청입니다.', 404);
+  const v = await getSetting(env, key); if (!v) bad('없는 신청입니다.', 404);
+  return { ...JSON.parse(v), key };
+}
+const csName = (x) => CONSULT[x.kind] || '상담';
+const pubConsult = (x) => ({ key: x.key, kind: x.kind, kindName: csName(x), name: x.name, phone: maskPhone(x.phone), memo: x.memo || '', status: CONSULT_ST.includes(x.status) ? x.status : '신청', at: stamp(x.at) });
+async function consult(env, req, b) {
+  const c = await content(env);
+  if (((c.saved && c.saved.site) || {}).consult === false) bad('지금은 상담·체험 신청을 받지 않습니다.');
+  const kind = str(b.kind, 10); if (!Object.prototype.hasOwnProperty.call(CONSULT, kind)) bad('신청 종류가 올바르지 않습니다.');
+  const name = str(b.name, 20), phone = digits(b.phone).slice(0, 11), memo = str(b.memo, 200);
+  if (!name) bad('이름을 적어 주십시오.');
+  if (!/^01\d{8,9}$/.test(phone)) bad('연락처를 정확히 적어 주십시오.');
+  if (!b.agree) bad('개인정보 수집·이용에 동의해 주십시오.');
+  await rate(env, 'r:cs:' + ipKey(req), 5, 3600000);   // 한 회선에서 1시간에 5건까지
+  const all = await csAll(env), now = Date.now();
+  if (all.length >= 2000) bad('지금은 신청을 받을 수 없습니다. 관리사무소로 문의해 주십시오.', 503);
+  if (all.some((x) => x.kind === kind && x.phone === phone && x.status === '신청' && now - x.at < DAY)) bad('같은 연락처로 이미 접수된 신청이 있습니다. 담당 선생님 배정 후 연락드리겠습니다.');
+  await putSetting(env, 'cs:' + now + '-' + rand(4), JSON.stringify({ kind, name, phone, memo, status: '신청', at: now }));
+  return json({ ok: true, kindName: CONSULT[kind] });
+}
+async function adminConsults(env) { return json((await csAll(env)).map(pubConsult)); }
+async function adminConsultStatus(env, req, b) {
+  if (!CONSULT_ST.includes(b.status)) bad('알 수 없는 상태입니다.');
+  const { key, ...x } = await csOne(env, b.key);
+  await putSetting(env, key, JSON.stringify({ ...x, status: b.status }));
+  await log(env, req, '상담 상태 변경', `${csName(x)} (${x.name}) → ${b.status}`);
+  return json({ ok: true });
+}
+async function adminConsultRemove(env, req, b) {
+  const x = await csOne(env, b.key);
+  await env.DB.prepare('DELETE FROM cp_settings WHERE k=?').bind(x.key).run();
+  await log(env, req, '상담 신청 삭제', `${csName(x)} (${x.name})`);
+  return json({ ok: true });
+}
+
 /* ---------- 보관 기간이 지난 정보 파기 (매일) ---------- */
 async function purge(env) {
   const now = Date.now();
@@ -635,6 +686,7 @@ async function purge(env) {
     env.DB.prepare('DELETE FROM cps_sessions WHERE expires_at<?').bind(now),
     env.DB.prepare('DELETE FROM cps_login_fail WHERE until<? AND until>0').bind(now - DAY),
     env.DB.prepare('DELETE FROM cps_admin_logs WHERE at<?').bind(now - KEEP_LOGS),
+    env.DB.prepare("DELETE FROM cps_settings WHERE k LIKE 'cs:%' AND k<?").bind('cs:' + (now - KEEP_CONSULT)),   // 상담·체험 신청: 접수 6개월 뒤
   ]);
 }
 
@@ -650,6 +702,7 @@ const ROUTES = {
   'POST /api/family': saveFamily,
   'POST /api/withdraw': withdraw,
   'POST /api/apply': apply,
+  'POST /api/consult': consult,
   'GET /api/my-apps': myApps,
   'POST /api/cancel': cancel,
   'GET /api/sso': sso,
@@ -665,6 +718,9 @@ const ADMIN = {
   'POST /api/admin/export': adminExport,
   'POST /api/admin/status': adminStatus,
   'POST /api/admin/remove': adminRemove,
+  'GET /api/admin/consults': adminConsults,
+  'POST /api/admin/consult-status': adminConsultStatus,
+  'POST /api/admin/consult-remove': adminConsultRemove,
   'POST /api/admin/remove-user': adminRemoveUser,
   'POST /api/admin/reset-user-pw': adminResetUserPw,
   'POST /api/admin/content': adminContent,
