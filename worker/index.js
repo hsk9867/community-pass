@@ -512,7 +512,7 @@ async function superSites(h) {
   users.forEach((x) => (U[x.site] = x.n));
   apps.forEach((x) => { const a = (A[x.site] ??= { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }); a[x.status] = x.n; if (x.status !== '취소') a.amount += x.amt || 0; });
   saved.forEach((x) => { try { const n = JSON.parse(x.v).site?.name; if (n) N[x.site] = String(n).slice(0, 60); } catch { /* 깨진 설정은 건너뜀 */ } });
-  return json(SITES.map((s) => ({ key: s.key, n: s.n, name: N[s.key] || s.name, rname: s.name, sub: S[s.key] || '', hosts: [...(S[s.key] ? [S[s.key] + '.' + BASE] : []), ...s.hosts], users: U[s.key] || 0, apps: A[s.key] || { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }, hasPw: P.has(s.key) })));
+  return json(SITES.map((s) => ({ key: s.key, n: s.n, name: N[s.key] || s.name, rname: s.name, sub: S[s.key] || '', hosts: S[s.key] ? [S[s.key] + '.' + BASE] : s.hosts, users: U[s.key] || 0, apps: A[s.key] || { 신청: 0, 확정: 0, 취소요청: 0, 취소: 0, amount: 0 }, hasPw: P.has(s.key) })));
 }
 const siteByKey = async (h, k) => { forgetSites(); return (await registry(h.RAW)).sites.find((s) => s.key === k) || bad('없는 단지입니다.', 404); };
 const siteEnv = (h, s) => ({ ...h, site: s.key, DB: siteDb(h.RAW, s.key) });
@@ -521,7 +521,8 @@ async function superEnter(h, req, b) {
   const s = await siteByKey(h, b.site), e = siteEnv(h, s);
   const tok = await newSession(e, 'ticket', 'super', 60000);
   await log(h, req, '단지 관리자 들어가기', s.name);
-  return json({ url: 'https://' + s.hosts[0] + '/api/sso?t=' + tok });
+  const own = (await subs(h.RAW))[s.key];   // 정한 주소가 있으면 그 주소로 들어간다 (번호 주소로 들어가면 정한 주소로 넘어가면서 로그인이 풀린다)
+  return json({ url: 'https://' + (own ? own + '.' + BASE : s.hosts[0]) + '/api/sso?t=' + tok });
 }
 /* 단지 주소(앞글자) 정하기. 비워 보내면 정한 주소를 없앤다. 번호 주소는 그대로 남는다. */
 async function superSub(h, req, b) {
@@ -690,6 +691,13 @@ export default {
     if (!site) {   // 우리 도메인이지만 어느 단지 주소도 아님
       if (PASS_THROUGH.includes(url.hostname.slice(0, -BASE.length - 1))) return fetch(req);
       return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>없는 주소</title><body style="font-family:sans-serif;text-align:center;padding:18vh 20px;color:#333"><h1 style="font-size:20px">없는 주소입니다</h1><p style="color:#777">주소가 바뀌었을 수 있습니다. 관리사무소에 새 주소를 문의해 주세요.</p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+    /* 단지에 정한 주소가 있으면 그 주소만 쓴다 (2026-12-29): 번호 주소·옛 주소로 화면을 열면 정한 주소로 넘긴다.
+       본사 통합관리자 화면(super.html)은 넘기지 않는다 — 통합관리자는 예전 주소에서 그대로 연다. */
+    if (!url.pathname.startsWith('/api/') && (req.method === 'GET' || req.method === 'HEAD') && url.hostname.endsWith('.' + BASE)) {
+      const own = (await subs(raw))[site.key];
+      if (own && url.hostname !== own + '.' + BASE && (url.pathname.endsWith('/') || url.pathname.endsWith('.html')) && !/^\/super(\.html)?$/.test(url.pathname))
+        return new Response(null, { status: 302, headers: { location: 'https://' + own + '.' + BASE + url.pathname + url.search, 'cache-control': 'no-store' } });
     }
     if (!url.pathname.startsWith('/api/')) return page(env, req, url, site);
     env = { ...env, RAW: raw, DB: siteDb(raw, site.key), site: site.key };   // 이 아래로는 이 단지 자료만 보인다

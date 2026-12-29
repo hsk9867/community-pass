@@ -17,10 +17,10 @@ for (const [v, why] of [['A B', '빈칸'], ['-abc', '붙임표로 시작'], ['a'
 r = await sup('POST', 'subdomain', { site: 's99', sub: 'hanbit' }); ok('없는 단지 거절', r.s === 404, r);
 r = await sup('POST', 'subdomain', { site: 's5', sub: ' HanBit ' }); ok('5번 단지 주소 정함 (대문자·빈칸 정리)', r.s === 200 && r.j.host === 'hanbit.' + D, r);
 r = await get('hanbit.' + D, '/index.html'); ok('새 주소가 5번 단지로 열림', r.s === 200 && r.t.includes('<title>아파트5 |'), r.t.slice(0, 200));
-r = await get('5.' + D, '/index.html'); ok('번호 주소도 그대로 열림', r.s === 200 && r.t.includes('<title>아파트5 |'));
+r = await get('5.' + D, '/index.html'); ok('번호 주소는 정한 주소로 넘어감', r.s === 302, r.s);
 r = await sup('POST', 'subdomain', { site: 's6', sub: 'hanbit' }); ok('다른 단지가 같은 주소 못 씀', r.s === 409, r);
 r = await sup('POST', 'subdomain', { site: 's5', sub: 'hanbit' }); ok('같은 단지가 같은 주소 다시 정해도 됨', r.s === 200, r);
-r = await sup('GET', 'sites'); const s5 = r.j.find((x) => x.key === 's5'); ok('목록에 새 주소가 먼저 나옴', s5.sub === 'hanbit' && s5.hosts[0] === 'hanbit.' + D && s5.hosts.includes('5.' + D), s5);
+r = await sup('GET', 'sites'); const s5 = r.j.find((x) => x.key === 's5'); ok('목록에 정한 주소만 나옴', s5.sub === 'hanbit' && s5.hosts.join() === 'hanbit.' + D, s5);
 // 자료가 같은 단지인지: 새 주소에서 가입한 회원이 번호 주소에서 로그인됨, 다른 단지에서는 안 됨
 const P = { name: '김시험', dong: '101', ho: '1203', phone: '010-1111-2222', birth: '', agree: true, id: 'subtest1', password: 'pass12345' };
 const api = async (host, p, b) => { const x = await fetch(B + '/api/' + p, { method: 'POST', headers: { 'x-site-host': host, origin: 'https://' + host, 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { s: x.status, j: await x.json().catch(() => ({})) }; };

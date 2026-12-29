@@ -54,7 +54,7 @@
         return '<tr><td>' + s.n + '</td><td><b>' + esc(s.name) + '</b></td><td>' + s.hosts.map(function (h) { return '<a class="lnk" href="https://' + esc(h) + '/" target="_blank" rel="noopener">' + esc(h) + '</a>'; }).join(' ') + '</td>'
           + '<td class="r">' + s.users + '</td><td class="r">' + s.apps['신청'] + '</td><td class="r">' + s.apps['확정'] + '</td><td class="r">' + s.apps['취소요청'] + '</td><td class="r">' + won(s.apps.amount) + '</td>'
           + '<td>' + (s.hasPw ? '<span class="okpw">정해짐</span>' : '<span class="nopw">아직 없음</span>') + '</td>'
-          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-sub="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">주소 바꾸기</button><button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button><button class="btn" data-reset="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 리셋</button><button class="btn" data-rename="' + s.key + '" data-name="' + esc(s.rname) + '">이름 바꾸기</button><button class="lnk warn" data-del="' + s.key + '" data-name="' + esc(s.rname) + '" data-users="' + s.users + '" data-apps="' + (s.apps['신청'] + s.apps['확정'] + s.apps['취소요청'] + s.apps['취소']) + '">삭제</button></td></tr>';
+          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-sub="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">' + (s.sub ? '주소 수정' : '주소 추가') + '</button>' + (s.sub ? '<button class="btn" data-subdel="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">주소 삭제</button>' : '') + '<button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button><button class="btn" data-reset="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 리셋</button><button class="btn" data-rename="' + s.key + '" data-name="' + esc(s.rname) + '">이름 바꾸기</button><button class="lnk warn" data-del="' + s.key + '" data-name="' + esc(s.rname) + '" data-users="' + s.users + '" data-apps="' + (s.apps['신청'] + s.apps['확정'] + s.apps['취소요청'] + s.apps['취소']) + '">삭제</button></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function logs(L) {
@@ -77,8 +77,16 @@
       if (typed.trim() !== dl.dataset.name) { toast('단지 이름이 달라 삭제하지 않았습니다.'); return; }
       api('POST', 'site-remove', { site: dl.dataset.del, confirm: typed.trim() }).then(function (r) { toast(dl.dataset.name + ' 단지를 삭제했습니다. (회원 ' + r.users + '명, 신청 ' + r.apps + '건)'); draw(); }, fail);
     }
+    var sd = ev.target.closest('[data-subdel]');
+    if (sd) {
+      if (!sd.dataset.arm) { sd.dataset.arm = '1'; sd.textContent = '한 번 더 누르면 삭제'; setTimeout(function () { delete sd.dataset.arm; sd.textContent = '주소 삭제'; }, 3000); return; }
+      api('POST', 'subdomain', { site: sd.dataset.subdel, sub: '' }).then(function () { toast(sd.dataset.name + ' 의 ' + sd.dataset.cur + ' 주소를 삭제했습니다. 번호 주소는 그대로 열립니다.'); draw(); }, fail);
+      return;
+    }
     if (u) {
-      var sub = prompt(u.dataset.name + ' 단지 주소의 앞부분을 적어 주세요.\n예) hanbit 라고 적으면 hanbit.js-homesquare.kr\n(영문 소문자·숫자·붙임표 2~30자. 비워 두면 정한 주소를 없앱니다. 번호 주소는 계속 열려 있습니다.)', u.dataset.cur);
+      var sub = prompt(u.dataset.name + ' 단지 주소의 앞부분을 적어 주세요.\n예) hanbit 라고 적으면 hanbit.js-homesquare.kr\n(영문 소문자·숫자·붙임표 2~30자. 번호 주소는 계속 열려 있습니다.)', u.dataset.cur);
+      if (sub !== null && !sub.trim()) { toast('주소를 적어 주세요. 없애려면 「주소 삭제」를 눌러 주세요.'); return; }
+      if (sub !== null && sub.trim().toLowerCase() === u.dataset.cur) return;
       if (sub === null) return;
       api('POST', 'subdomain', { site: u.dataset.sub, sub: sub }).then(function (r) { toast(r.host ? '주소를 ' + r.host + ' 로 정했습니다.' : '정한 주소를 없앴습니다.'); draw(); }, fail);
     }
