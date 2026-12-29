@@ -299,6 +299,11 @@ async function adminPwHash(env) {
   if (env.site !== 's1' || !env.ADMIN_PASSWORD || String(env.ADMIN_PASSWORD).length < 10) return null;
   const nh = await hashPw(env.ADMIN_PASSWORD); await putSetting(env, 'admin_pw', nh); return nh;
 }
+/* 관리자 임시 비밀번호 (2026-12-29): 단지 관리자가 비밀번호를 잊으면 본사 통합관리자가 리셋한다. 설정 admin_tmp = 임시 비밀번호 마감 시각(24시간).
+   임시 비밀번호로 들어오면 새 비밀번호를 정하기 전에는 다른 관리자 기능을 쓸 수 없다. 통합관리자에서 「관리자 들어가기」로 들어온 경우(subject 'sso')는 막지 않는다. */
+const adminTmp = async (env) => +(await getSetting(env, 'admin_tmp')) || 0;
+const adminTmpClear = (env) => env.DB.prepare("DELETE FROM cp_settings WHERE k='admin_tmp'").run();
+const TMP_FREE = ['GET /api/admin/me', 'POST /api/admin/password'];
 async function adminLogin(env, req, b) {
   const key = 'admin:' + ipKey(req), wide = 'adminw';
   await locked(env, key); await locked(env, wide);
@@ -310,9 +315,11 @@ async function adminLogin(env, req, b) {
     bad(lock ? '비밀번호를 5번 틀려 30분 동안 로그인을 막았습니다.' : '비밀번호가 맞지 않습니다.', 401);
   }
   await cleared(env, key); await cleared(env, wide);
-  await log(env, req, '로그인');
+  const tmp = await adminTmp(env);
+  if (tmp && tmp < Date.now()) { await log(env, req, '로그인 실패', '임시 비밀번호 기한 지남'); bad('임시 비밀번호를 쓸 수 있는 기한(24시간)이 지났습니다. 본사에 다시 요청해 주십시오.', 401); }
+  await log(env, req, '로그인', tmp ? '임시 비밀번호' : '');
   const tok = await newSession(env, 'admin', 'admin', ADMIN_TTL);
-  return json({ ok: true }, 200, { 'set-cookie': setCookie('cp_a', tok, true) });
+  return json({ ok: true, ...(tmp ? { mustChange: true } : {}) }, 200, { 'set-cookie': setCookie('cp_a', tok, true) });
 }
 async function adminApps(env) {
   const r = await env.DB.prepare('SELECT * FROM cp_apps ORDER BY created_at DESC').all();
@@ -440,10 +447,12 @@ async function heroImage(env, req, b, url) {
 }
 async function adminPassword(env, req, b) {
   const h = await adminPwHash(env);
-  if (!h || !(await checkPw(b.current, h))) bad('지금 비밀번호가 맞지 않습니다.', 401);
+  const byTmp = (await adminTmp(env)) && (await session(env, req, 'admin')) === 'admin';   // 방금 임시 비밀번호로 들어왔으므로 지금 비밀번호를 다시 묻지 않는다
+  if (!byTmp && (!h || !(await checkPw(b.current, h)))) bad('지금 비밀번호가 맞지 않습니다.', 401);
   const n = String(b.next || '');
   pwRule(n);
   await putSetting(env, 'admin_pw', await hashPw(n));
+  await adminTmpClear(env);
   await env.DB.prepare("DELETE FROM cp_sessions WHERE kind='admin'").run();     // 다른 곳에 열려 있던 관리자 로그인도 모두 끊음
   await log(env, req, '관리자 비밀번호 변경');
   const tok = await newSession(env, 'admin', 'admin', ADMIN_TTL);
@@ -569,10 +578,20 @@ async function superAdminPw(h, req, b) {
   const s = await siteByKey(h, b.site), e = siteEnv(h, s), n = String(b.next || '');
   pwRule(n);
   await putSetting(e, 'admin_pw', await hashPw(n));
+  await adminTmpClear(e);
   await e.DB.prepare("DELETE FROM cp_sessions WHERE kind='admin'").run();
   await log(h, req, '단지 관리자 비밀번호 정함', s.name);
   await log(e, req, '관리자 비밀번호 변경', '본사 통합관리자가 정함');
   return json({ ok: true });
+}
+async function superAdminReset(h, req, b) {   // 임시 비밀번호는 이 응답에서 한 번만 보여 준다
+  const s = await siteByKey(h, b.site), e = siteEnv(h, s), pw = tmpPw(), until = Date.now() + TMP_TTL;
+  await putSetting(e, 'admin_pw', await hashPw(pw));
+  await putSetting(e, 'admin_tmp', String(until));
+  await e.DB.batch([e.DB.prepare("DELETE FROM cp_sessions WHERE kind='admin'"), e.DB.prepare("DELETE FROM cp_login_fail WHERE k LIKE 'admin%'")]);   // 열려 있던 로그인을 끊고, 틀려서 걸린 잠금도 푼다
+  await log(h, req, '단지 관리자 비밀번호 리셋', s.name);
+  await log(e, req, '관리자 비밀번호 변경', '본사 통합관리자가 리셋(임시 비밀번호 발급)');
+  return json({ password: pw, until: stamp(until) });
 }
 async function superPassword(h, req, b) {
   const hash = await superPwHash(h);
@@ -592,7 +611,7 @@ async function sso(env, req, b, url) {
   await env.DB.prepare("DELETE FROM cp_sessions WHERE token=? AND kind='ticket'").bind(await sha(tok)).run();
   if (!r || r.expires_at < Date.now()) return go();
   await log(env, req, '로그인', '본사 통합관리자에서 들어옴');
-  return go({ 'set-cookie': setCookie('cp_a', await newSession(env, 'admin', 'admin', ADMIN_TTL), true) });
+  return go({ 'set-cookie': setCookie('cp_a', await newSession(env, 'admin', 'sso', ADMIN_TTL), true) });
 }
 const SUPER_OPEN = { 'GET /api/super/state': async (h) => json({ setup: await setupOpen(h) }), 'POST /api/super/setup': superSetup, 'POST /api/super/login': superLogin, 'POST /api/super/logout': async (h, req) => { await endSession(h, req, 'super'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_h') }); } };
 const SUPER = {
@@ -600,6 +619,7 @@ const SUPER = {
   'GET /api/super/sites': superSites,
   'POST /api/super/enter': superEnter,
   'POST /api/super/admin-password': superAdminPw,
+  'POST /api/super/admin-reset': superAdminReset,
   'POST /api/super/subdomain': superSub,
   'POST /api/super/site-add': superSiteAdd,
   'POST /api/super/site-name': superSiteName,
@@ -637,7 +657,7 @@ const ROUTES = {
   'POST /api/admin/logout': async (env, req) => { await endSession(env, req, 'admin'); await log(env, req, '로그아웃'); return json({ ok: true }, 200, { 'set-cookie': clearCookie('cp_a') }); },
 };
 const ADMIN = {
-  'GET /api/admin/me': async () => json({ ok: true }),
+  'GET /api/admin/me': async (env, req) => json({ ok: true, ...((await adminTmp(env)) && (await session(env, req, 'admin')) === 'admin' ? { mustChange: true } : {}) }),
   'GET /api/admin/apps': adminApps,
   'GET /api/admin/users': adminUsers,
   'GET /api/admin/logs': adminLogs,
@@ -692,7 +712,11 @@ export default {
         return await SUPER[key](h, req, b, url);
       }
       if (ROUTES[key]) return await ROUTES[key](env, req, b, url);
-      if (ADMIN[key]) { await needAdmin(env, req); return await ADMIN[key](env, req, b, url); }
+      if (ADMIN[key]) {
+        await needAdmin(env, req);
+        if (!TMP_FREE.includes(key) && (await adminTmp(env)) && (await session(env, req, 'admin')) === 'admin') bad('새 비밀번호를 먼저 정해 주십시오.', 403);
+        return await ADMIN[key](env, req, b, url);
+      }
       return json({ error: '없는 주소입니다.' }, 404);
     } catch (e) {
       if (e instanceof Bad) return json({ error: e.message }, e.status);

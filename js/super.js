@@ -54,7 +54,7 @@
         return '<tr><td>' + s.n + '</td><td><b>' + esc(s.name) + '</b></td><td>' + s.hosts.map(function (h) { return '<a class="lnk" href="https://' + esc(h) + '/" target="_blank" rel="noopener">' + esc(h) + '</a>'; }).join(' ') + '</td>'
           + '<td class="r">' + s.users + '</td><td class="r">' + s.apps['신청'] + '</td><td class="r">' + s.apps['확정'] + '</td><td class="r">' + s.apps['취소요청'] + '</td><td class="r">' + won(s.apps.amount) + '</td>'
           + '<td>' + (s.hasPw ? '<span class="okpw">정해짐</span>' : '<span class="nopw">아직 없음</span>') + '</td>'
-          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-sub="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">주소 바꾸기</button><button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button><button class="btn" data-rename="' + s.key + '" data-name="' + esc(s.rname) + '">이름 바꾸기</button><button class="lnk warn" data-del="' + s.key + '" data-name="' + esc(s.rname) + '" data-users="' + s.users + '" data-apps="' + (s.apps['신청'] + s.apps['확정'] + s.apps['취소요청'] + s.apps['취소']) + '">삭제</button></td></tr>';
+          + '<td class="acts"><button class="btn dark" data-enter="' + s.key + '">관리자 들어가기</button><button class="btn" data-sub="' + s.key + '" data-name="' + esc(s.name) + '" data-cur="' + esc(s.sub) + '">주소 바꾸기</button><button class="btn" data-pw="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 정하기</button><button class="btn" data-reset="' + s.key + '" data-name="' + esc(s.name) + '">비밀번호 리셋</button><button class="btn" data-rename="' + s.key + '" data-name="' + esc(s.rname) + '">이름 바꾸기</button><button class="lnk warn" data-del="' + s.key + '" data-name="' + esc(s.rname) + '" data-users="' + s.users + '" data-apps="' + (s.apps['신청'] + s.apps['확정'] + s.apps['취소요청'] + s.apps['취소']) + '">삭제</button></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function logs(L) {
@@ -83,6 +83,20 @@
       api('POST', 'subdomain', { site: u.dataset.sub, sub: sub }).then(function (r) { toast(r.host ? '주소를 ' + r.host + ' 로 정했습니다.' : '정한 주소를 없앴습니다.'); draw(); }, fail);
     }
     if (e) { var w = window.open('', '_blank'); api('POST', 'enter', { site: e.dataset.enter }).then(function (r) { if (w) { try { w.opener = null; } catch (e9) {} w.location = r.url; } else location.href = r.url; }, function (x) { if (w) w.close(); fail(x); }); }
+    var rs = ev.target.closest('[data-reset]');
+    if (rs) {
+      if (!rs.dataset.arm) { rs.dataset.arm = '1'; rs.textContent = '한 번 더 누르면 리셋'; setTimeout(function () { delete rs.dataset.arm; rs.textContent = '비밀번호 리셋'; }, 3000); return; }
+      delete rs.dataset.arm; rs.textContent = '비밀번호 리셋';
+      api('POST', 'admin-reset', { site: rs.dataset.reset }).then(function (r) {
+        var m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px';
+        m.innerHTML = '<div style="background:#fff;border-radius:16px;padding:26px 24px;max-width:440px;width:100%"><h2 style="font-size:19px;margin:0 0 6px">' + esc(rs.dataset.name) + ' 관리자 임시 비밀번호</h2>' +
+          '<p id="rsval" style="font-size:30px;font-weight:800;letter-spacing:2px;text-align:center;background:#f6f7f9;border-radius:12px;padding:16px;margin:14px 0;user-select:all;font-variant-numeric:tabular-nums">' + esc(r.password) + '</p>' +
+          '<p style="font-size:14px;color:#4a4d55;line-height:1.7;margin:0 0 16px">· 단지 담당자에게 이 임시 비밀번호를 알려 주세요.<br>· ' + esc(r.until) + ' 까지 쓸 수 있고, 로그인하면 새 비밀번호를 정해야 관리자 화면이 열립니다.<br>· 이 창을 닫으면 다시 볼 수 없습니다. 필요하면 다시 리셋해 주세요.<br>· 기존 비밀번호와 열려 있던 관리자 로그인은 모두 끊겼습니다.</p>' +
+          '<button class="btn dark" type="button" id="rsok" style="width:100%;height:46px">확인했습니다</button></div>';
+        document.body.appendChild(m); document.getElementById('rsok').onclick = function () { m.remove(); draw(); };
+      }, fail);
+      return;
+    }
     if (p) {
       var next = prompt(p.dataset.name + ' 관리자가 쓸 새 비밀번호 (영문과 숫자를 섞어 10자 이상)'); if (!next) return;
       if (next !== prompt('한 번 더 적어 주세요')) { toast('두 번 적은 비밀번호가 다릅니다.'); return; }

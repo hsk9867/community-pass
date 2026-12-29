@@ -18,13 +18,28 @@ CP.ready.then(function () {
 
   /* ---------- 로그인 ---------- */
   function gate() {
-    CP.adminCheck().then(function (ok) { if (ok) return start(); showLogin(); });
+    CP.adminMe().then(function (r) { if (r && r.mustChange) return forcePw(); if (r) return start(); showLogin(); });
   }
   function showLogin() {
     $('login').hidden = false;
     $('lf').onsubmit = function (e) {
       e.preventDefault();
-      CP.login($('pw').value).then(function () { $('pw').value = ''; $('login').hidden = true; start(); }).catch(function (e2) { $('lerr').textContent = e2.message; });
+      CP.login($('pw').value).then(function (r) { $('pw').value = ''; $('login').hidden = true; if (r && r.mustChange) return forcePw(); start(); }).catch(function (e2) { $('lerr').textContent = e2.message; });
+    };
+  }
+  /* 임시 비밀번호로 들어온 관리자: 새 비밀번호를 정해야 관리자 화면이 열린다 */
+  function forcePw() {
+    $('login').hidden = true;
+    var m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;z-index:90;background:var(--soft,#f6f7f9);display:flex;align-items:center;justify-content:center;padding:20px';
+    m.innerHTML = '<form style="background:#fff;border:1px solid var(--line,#e9eaee);border-radius:16px;padding:28px 24px;max-width:420px;width:100%"><h2 style="font-size:20px;margin:0 0 8px">새 비밀번호 정하기</h2>' +
+      '<p style="font-size:14px;color:var(--ink2,#4a4d55);line-height:1.7;margin:0 0 16px">임시 비밀번호로 로그인했습니다. 앞으로 쓸 관리자 비밀번호를 정해야 관리자 화면을 쓸 수 있습니다.<br>영문과 숫자를 섞어 10자 이상</p>' +
+      '<div class="f"><label>새 비밀번호</label><input id="fp1" type="password" autocomplete="new-password"></div><div class="f"><label>새 비밀번호 한 번 더</label><input id="fp2" type="password" autocomplete="new-password"></div>' +
+      '<p id="fperr" style="color:var(--warn,#d92d20);font-size:14px;min-height:20px;margin:0 0 8px"></p><button class="btn dark full" type="submit">저장하고 들어가기</button></form>';
+    document.body.appendChild(m);
+    m.querySelector('form').onsubmit = function (e) {
+      e.preventDefault(); var a = $('fp1').value, b = $('fp2').value;
+      if (a !== b) { $('fperr').textContent = '두 칸에 적은 비밀번호가 서로 다릅니다.'; return; }
+      CP.setPassword('', a).then(function () { m.remove(); toast('관리자 비밀번호를 정했습니다.'); start(); }).catch(function (e2) { $('fperr').textContent = e2.message; });
     };
   }
   function start() {

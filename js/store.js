@@ -52,6 +52,7 @@
 
     /* ---------- 관리자 (모든 확인은 서버에서) ---------- */
     adminCheck: function () { return api('GET', 'admin/me').then(function () { return true; }, function () { return false; }); },
+    adminMe: function () { return api('GET', 'admin/me').then(function (r) { return r; }, function () { return null; }); },
     login: function (pw) { return api('POST', 'admin/login', { password: pw }); },
     logout: function () { return api('POST', 'admin/logout', {}); },
     setPassword: function (cur, next) { return api('POST', 'admin/password', { current: cur, next: next }); },
