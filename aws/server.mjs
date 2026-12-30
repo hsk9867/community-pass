@@ -5,7 +5,7 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 globalThis.crypto ??= crypto.webcrypto;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 const SEC = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'strict-transport-security': 'max-age=31536000',
   // 이 사이트의 스크립트만 실행 (화면에 끼어든 스크립트는 브라우저가 막는다). 엑셀 내려받기용 스크립트와 글꼴만 바깥 주소 허용
   'content-security-policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" };
@@ -18,7 +18,7 @@ function fileFor(pathname) {
   if (p === '/') p = '/index.html';
   const top = /^\/[^/]+$/.test(p);
   if (top && !path.extname(p)) p += '.html';                                   // /admin → admin.html
-  const ok = top ? (/^\/[a-z0-9-]+\.html$/.test(p) && !['/quick-options.html'].includes(p)) || p === '/robots.txt' || p === '/favicon.ico' : /^\/(css|js|img)\/[A-Za-z0-9._/-]+$/.test(p);
+  const ok = top ? (/^\/[a-z0-9-]+\.html$/.test(p) && !['/quick-options.html'].includes(p)) || p === '/robots.txt' || p === '/favicon.ico' || p === '/sw.js' || p === '/manifest.webmanifest' : /^\/(css|js|img|pwa)\/[A-Za-z0-9._/-]+$/.test(p);
   if (!ok || !TYPES[path.extname(p)]) return null;
   const f = path.join(root, p);
   return f.startsWith(root + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null;

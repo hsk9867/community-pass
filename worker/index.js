@@ -769,6 +769,10 @@ const ADMIN = {
 async function page(env, req, url, site) {
   const res = await env.ASSETS.fetch(req);
   if (site.name === FIRST || res.status !== 200) return res;
+  if (url.pathname === '/manifest.webmanifest') {   // 홈 화면에 추가할 때 보이는 이름도 접속한 단지 이름으로
+    const m = await res.json(); m.name = site.name + ' PASS'; m.short_name = site.name;
+    return new Response(JSON.stringify(m), { status: 200, headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
+  }
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('text/html') && url.pathname !== '/js/data.js') return res;
   const h = new Headers(res.headers); h.delete('etag'); h.delete('content-length'); h.set('cache-control', 'no-cache');

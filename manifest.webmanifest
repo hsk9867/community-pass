@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "불당마을 동일하이빌 PASS",
+  "short_name": "동일하이빌 PASS",
+  "description": "입주민 커뮤니티 시설 이용권 신청 및 내 신청 확인",
+  "lang": "ko-KR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#15344b",
+  "icons": [
+    {"src": "/pwa/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/pwa/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/pwa/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

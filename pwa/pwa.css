@@ -1,0 +1,10 @@
+/* 홈 화면에 추가(앱 설치) 안내 — 첫 화면 본문 아래, 바닥글 위 */
+[data-pass-pwa-install][hidden], [data-pass-pwa-install] [hidden] { display: none !important; }
+[data-pass-pwa-install] { box-sizing: border-box; max-width: 720px; width: calc(100% - 40px); margin: 8px auto 36px; padding: 18px; border: 1px solid #e9eaee; border-radius: 16px; background: #f6f7f9; color: #17181c; font: inherit; }
+[data-pass-pwa-install] .pass-pwa-title { margin: 0 0 4px; font-weight: 700; font-size: 16px; }
+[data-pass-pwa-install] .pass-pwa-sub { margin: 0; font-size: 13.5px; color: #4a4d55; }
+[data-pass-pwa-install] button { display: block; min-height: 46px; width: 100%; margin-top: 12px; padding: 10px 14px; border: 0; border-radius: 10px; color: #fff; background: #17181c; font: inherit; font-weight: 700; cursor: pointer; }
+[data-pass-pwa-install] button:focus-visible { outline: 3px solid #2f6bff; outline-offset: 3px; }
+[data-pass-pwa-install] .pass-pwa-help { margin: 12px 0 0; padding-left: 20px; line-height: 1.65; font-size: 13.5px; color: #4a4d55; }
+[data-pass-pwa-install] .pass-pwa-status { margin: 8px 0 0; font-size: 13px; color: #4a4d55; }
+[data-pass-pwa-install] .pass-pwa-status:empty { display: none; }

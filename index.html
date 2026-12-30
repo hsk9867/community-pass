@@ -6,12 +6,32 @@
 <title>불당마을 동일하이빌 | 커뮤니티 이용권 신청</title>
 <meta name="description" content="불당마을 동일하이빌 커뮤니티센터 헬스장·독서실·골프연습장·골프장 라커 이용권 신청">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/style.css?v=20261230b">
+<link rel="stylesheet" href="css/style.css?v=20261230c">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/pwa/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#15344b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="/pwa/pwa.css?v=20261230c">
+<script src="/pwa/pwa.js?v=20261230c" defer></script>
 </head>
 <body data-page="home">
 <main id="app"></main>
-<script src="js/data.js?v=20261230b"></script>
-<script src="js/store.js?v=20261230b"></script>
-<script src="js/app.js?v=20261230b"></script>
+<section data-pass-pwa-install hidden aria-label="홈 화면에 추가">
+  <p class="pass-pwa-title">홈 화면에 추가해 앱처럼 쓰기</p>
+  <p class="pass-pwa-sub">휴대폰 홈 화면에 아이콘을 만들어 두면 다음부터 바로 열 수 있습니다.</p>
+  <button type="button" data-pwa-action aria-expanded="false" aria-controls="pass-pwa-help">홈 화면에 추가하는 방법</button>
+  <ul id="pass-pwa-help" class="pass-pwa-help" data-pwa-help hidden>
+    <li>아이폰: Safari에서 공유 버튼 → 홈 화면에 추가 → 추가</li>
+    <li>갤럭시·안드로이드: Chrome 메뉴(⋮) → 앱 설치 또는 홈 화면에 추가</li>
+    <li>PC: Chrome·Edge 주소창 오른쪽의 설치 아이콘 또는 메뉴의 앱 설치</li>
+    <li>카카오톡 안에서 열었다면 Safari나 Chrome으로 다시 열어 주세요.</li>
+  </ul>
+  <p class="pass-pwa-status" data-pwa-status role="status" aria-live="polite"></p>
+</section>
+<script src="js/data.js?v=20261230c"></script>
+<script src="js/store.js?v=20261230c"></script>
+<script src="js/app.js?v=20261230c"></script>
 </body>
 </html>
