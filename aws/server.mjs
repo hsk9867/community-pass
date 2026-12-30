@@ -18,7 +18,7 @@ function fileFor(pathname) {
   if (p === '/') p = '/index.html';
   const top = /^\/[^/]+$/.test(p);
   if (top && !path.extname(p)) p += '.html';                                   // /admin → admin.html
-  const ok = top ? (/^\/[a-z0-9-]+\.html$/.test(p) && !['/quick-options.html'].includes(p)) || p === '/robots.txt' : /^\/(css|js|img)\/[A-Za-z0-9._/-]+$/.test(p);
+  const ok = top ? (/^\/[a-z0-9-]+\.html$/.test(p) && !['/quick-options.html'].includes(p)) || p === '/robots.txt' || p === '/favicon.ico' : /^\/(css|js|img)\/[A-Za-z0-9._/-]+$/.test(p);
   if (!ok || !TYPES[path.extname(p)]) return null;
   const f = path.join(root, p);
   return f.startsWith(root + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile() ? f : null;
