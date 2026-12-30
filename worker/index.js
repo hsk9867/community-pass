@@ -768,11 +768,13 @@ const ADMIN = {
 /* 화면 파일: 1번 단지 이름으로 적혀 있는 글자를 접속한 단지 이름으로 바꿔 보낸다 (관리자가 '기본 설정'에서 이름을 바꾸면 그 값이 우선) */
 async function page(env, req, url, site) {
   const res = await env.ASSETS.fetch(req);
-  if (site.name === FIRST || res.status !== 200) return res;
-  if (url.pathname === '/manifest.webmanifest') {   // 홈 화면에 추가할 때 보이는 이름도 접속한 단지 이름으로
-    const m = await res.json(); m.name = site.name + ' PASS'; m.short_name = site.name;
+  if (url.pathname === '/manifest.webmanifest' && res.status === 200) {   // 홈 화면에 추가할 때 보이는 이름: 관리자가 정한 단지 이름 → 없으면 등록된 이름
+    let name = site.name; try { const row = await env.DB.prepare("SELECT v FROM cps_settings WHERE site=? AND k='content'").bind(site.key).first(); const n = row && JSON.parse(row.v).site.name; if (typeof n === 'string' && n.trim()) name = n.trim().slice(0, 40); } catch (e) {}
+    if (name === FIRST) return res;
+    const m = await res.json(); m.name = name + ' PASS'; m.short_name = name;
     return new Response(JSON.stringify(m), { status: 200, headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
   }
+  if (site.name === FIRST || res.status !== 200) return res;
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('text/html') && url.pathname !== '/js/data.js') return res;
   const h = new Headers(res.headers); h.delete('etag'); h.delete('content-length'); h.set('cache-control', 'no-cache');
