@@ -105,14 +105,17 @@ CP.ready.then(function () {
     var quick = (C.quick || []).map(function (k) {
       var to = String(k.to || ''), href = to.indexOf('cat:') === 0 ? 'list.html?cat=' + encodeURIComponent(to.slice(4)) : to === 'url' ? (/^https:\/\/[^\s"'<>]+$/.test(k.url || '') ? k.url : '') : (QTO[to] || '');
       if (to.indexOf('consult:') === 0) return S.consult !== false && CONSULT.some(function (c) { return c[0] === to.slice(8); }) ? ['', k.label, '#', IC[k.art] ? k.art : 'sky', false, to.slice(8)] : null;
+      if (to === 'cancel') return ['', k.label, '#', IC[k.art] ? k.art : 'list', false, '', true];
       return href ? ['', k.label, href, IC[k.art] ? k.art : 'sky', to === 'url'] : null;
     }).filter(Boolean);
     /* 상담·체험 신청: 관리자가 바로가기에 따로 넣지 않은 것은 끝에 자동으로 붙인다 (기본 설정에서 끄면 모두 사라진다) */
     if (S.consult !== false) CONSULT.forEach(function (c) { if (!quick.some(function (k) { return k[5] === c[0]; })) quick.push(['', c[1], '#', c[0], false, c[0]]); });
+    /* 해지신청서: 관리자가 바로가기에 따로 넣지 않았으면 맨 끝에 붙인다 (모든 단지 공통) */
+    if (!quick.some(function (k) { return k[6]; })) quick.push(['', '해지신청서', '#', 'list', false, '', true]);
     el.innerHTML = '<div class="wrap"><div class="top"><div class="hero" id="hero">' +
       slides.map(function (s, i) { return '<div class="slide' + (i ? '' : ' on') + (s[6] ? ' photo' : '') + (s[7] ? '' : ' plain') + (s[8] ? ' up' : '') + '">' + art(s[0], s[6]) + (s[7] ? '' : '</div>') + (s[7] ? '' : '<!--') + '<div class="tx"' + (s[0] === 'gym' || s[6] ? ' style="color:#fff"' : '') + '><small>' + esc(s[1]) + '</small><h1>' + esc(s[2]).replace(/\n/g, '<br>') + '</h1><a class="btn ' + (s[0] === 'gym' || s[6] ? '' : 'dark') + '" href="' + s[4] + '">' + esc(s[5]) + ' →</a></div></div>' + (s[7] ? '' : '-->'); }).join('') +
       '<div class="nav"' + (slides.length < 2 ? ' hidden' : '') + '><button id="hp" aria-label="이전">‹</button><span class="num" id="hn">01 / 0' + slides.length + '</span><button id="hx" aria-label="다음">›</button></div></div>' +
-      '<div class="qgrid"' + (quick.length ? ' style="--qn:' + Math.min(quick.length, 6) + '"' : ' hidden') + '>' + quick.map(function (k) { return '<a class="qcard" href="' + esc(k[2]) + '"' + (k[4] ? ' target="_blank" rel="noopener"' : '') + (k[5] ? ' data-ck="' + k[5] + '"' : '') + '><b>' + esc(k[1]) + '</b><div class="cir">' + art(k[3]) + '</div></a>'; }).join('') + '</div></div>' +
+      '<div class="qgrid"' + (quick.length ? ' style="--qn:' + Math.min(quick.length, 6) + '"' : ' hidden') + '>' + quick.map(function (k) { return '<a class="qcard" href="' + esc(k[2]) + '"' + (k[4] ? ' target="_blank" rel="noopener"' : '') + (k[5] ? ' data-ck="' + k[5] + '"' : '') + (k[6] ? ' data-cx' : '') + '><b>' + esc(k[1]) + '</b><div class="cir">' + art(k[3]) + '</div></a>'; }).join('') + '</div></div>' +
 
 
       '<div class="strip"><div><b>신청한 이용권,<br>마이페이지에서 바로 확인하세요</b></div><a class="btn dark" href="' + (ME ? 'mypage.html' : 'login.html') + '">' + (ME ? '내 신청내역 보기' : '로그인하고 신청하기') + '</a></div>' +
@@ -125,7 +128,9 @@ CP.ready.then(function () {
     var cur = 0, sl = el.querySelectorAll('.slide'), go = function (n) { cur = (n + sl.length) % sl.length; sl.forEach(function (s, i) { s.classList.toggle('on', i === cur); }); $('hn').textContent = '0' + (cur + 1) + ' / 0' + sl.length; };
     var timer = sl.length > 1 ? setInterval(function () { go(cur + 1); }, 5500) : 0, stop = function () { clearInterval(timer); };
     el.querySelectorAll('[data-ck]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); consultForm(b.dataset.ck, (b.querySelector('b') || b).textContent); }; });
+    el.querySelectorAll('[data-cx]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); cancelModal(); }; });
     $('hp').onclick = function () { stop(); go(cur - 1); }; $('hx').onclick = function () { stop(); go(cur + 1); };
+    guidePopup();
   };
 
   /* ---------- 이용권 목록 ---------- */
@@ -364,31 +369,32 @@ CP.ready.then(function () {
     };
   };
 
-  /* ---------- 해지신청서 ---------- */
-  P.cancel = function (el) {
-    if (!ME) return needLogin();
-    shell('');
-    var pick = new URLSearchParams(location.search).get('no') || '', K = Math.floor(+S.keepMonths) || 0, KB = Math.floor(+S.keepMonthsBig) || 0;
-    el.innerHTML = '<div class="wrap"><div class="form-wrap" style="max-width:640px"><div class="page-h" style="padding-top:0"><h1>해지 신청</h1><p><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p></div><div id="cf"></div></div></div>';
+  /* ---------- 해지신청서 (해지 신청 화면과 첫 화면의 해지신청서 창이 같이 쓴다) ---------- */
+  /* 유지 의무 기간 안내: 단지 기본 설정에 유지 기간이 있을 때만 나온다 */
+  function keepNote() {
+    var K = Math.floor(+S.keepMonths) || 0, KB = Math.floor(+S.keepMonthsBig) || 0;
+    return K ? '<p class="note" style="background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;color:#6b4e00;margin:0 0 14px">시설에 처음 가입하시면 가입일부터 <b>' + K + '개월</b>' + (KB > K ? '(같은 시설을 이용하는 가족이 4인 이상이면 <b>' + KB + '개월</b>)' : '') + ' 동안 유지 의무가 있습니다. <b>이 기간이 지나기 전에는 해지 신청이 불가능합니다.</b></p>' : '';
+  }
+  function cancelBody(host, pick) {
     CP.myApps().then(function (l) {
       var act = l.filter(function (a) { return a.status === '신청' || a.status === '확정'; }), sent = l.filter(function (a) { return a.status === '취소요청'; });
       var open = act.filter(function (a) { return !a.cancelFrom; });
       if (!open.some(function (a) { return a.no === pick; })) pick = '';
       var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-      $('cf').innerHTML = (K ? '<p class="note" style="background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:12px 14px;color:#6b4e00;margin:0 0 14px">시설에 처음 가입하신 경우 가입일부터 <b>' + K + '개월</b>이 지난 뒤에 해지 신청을 하실 수 있습니다.' + (KB > K ? ' 같은 시설을 이용하는 가족이 4인 이상이면 <b>' + KB + '개월</b>입니다.' : '') + '</p>' : '') +
+      host.innerHTML = keepNote() +
         (sent.length ? '<div class="box" style="margin-bottom:14px"><h2 style="font-size:15px;margin-bottom:8px">접수된 해지 신청</h2>' + sent.map(function (a) { return '<p class="note" style="margin:4px 0">' + esc(a.itemName) + ' · 이용자 ' + esc(a.name) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span></p>'; }).join('') + '</div>' : '') +
-        (act.length ? '<form class="box" id="xf" novalidate><div class="f"><label>해지할 이용권 <i>*</i></label><small style="display:block;color:var(--ink2);margin:-2px 0 8px">신청하신 내역 가운데 해지할 이용권을 골라 주십시오.</small>' + act.map(function (a) {
+        (act.length ? '<form class="box" novalidate><div class="f"><label>해지할 이용권 <i>*</i></label><small style="display:block;color:var(--ink2);margin:-2px 0 8px">신청하신 내역 가운데 해지할 이용권을 골라 주십시오.</small>' + act.map(function (a) {
           return '<label class="agree" style="align-items:flex-start' + (a.cancelFrom ? ';opacity:.55' : '') + '"><input type="radio" name="no" value="' + esc(a.no) + '"' + (a.cancelFrom ? ' disabled' : '') + (a.no === pick ? ' checked' : '') + '><span><b>' + esc(a.itemName) + '</b><br><small>이용자 ' + esc(a.name) + ' · 신청일 ' + esc(String(a.createdAt).slice(0, 10)) + ' · 신청번호 <span class="num">' + esc(a.no) + '</span>' + (a.cancelFrom ? '<br><b>' + esc(a.cancelFrom) + '부터 해지 신청 가능</b>' : '') + '</small></span></label>';
         }).join('') + '</div>' +
           '<div class="f"><label>해지 희망일</label><input name="want" type="date" min="' + today + '"></div>' +
           '<div class="f"><label>해지 사유</label><textarea name="reason" maxlength="200" placeholder="해지 사유를 적어 주십시오."></textarea></div>' +
           '<label class="agree"><input type="checkbox" name="ok"><span>해지 신청 내용을 확인했으며, 관리자 확인 뒤 해지가 처리되는 것에 동의합니다. <b>(필수)</b></span></label>' +
-          '<p id="err" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark" type="submit"' + (open.length ? '' : ' disabled') + '>해지 신청하기</button></form>'
+          '<p class="xerr" role="alert" style="color:var(--warn);font-size:14px;min-height:20px"></p><button class="btn dark" type="submit"' + (open.length ? '' : ' disabled') + '>해지 신청하기</button></form>'
           : '<div class="empty">해지할 수 있는 이용권이 없습니다.<br><a class="btn dark sm" href="mypage.html" style="margin-top:14px">신청내역 보기</a></div>');
-      var f = $('xf'); if (!f) return;
+      var f = host.querySelector('form'); if (!f) return;
       f.onsubmit = function (e) {
         e.preventDefault();
-        var no = (f.querySelector('input[name="no"]:checked') || {}).value, want = f.want.value, reason = f.reason.value.trim(), err = $('err');
+        var no = (f.querySelector('input[name="no"]:checked') || {}).value, want = f.want.value, reason = f.reason.value.trim(), err = host.querySelector('.xerr');
         if (!no) return (err.textContent = '해지할 이용권을 선택해 주십시오.');
         if (!want) return (err.textContent = '해지 희망일을 선택해 주십시오.');
         if (!reason) return (err.textContent = '해지 사유를 적어 주십시오.');
@@ -397,7 +403,41 @@ CP.ready.then(function () {
         CP.requestCancel(no, want, reason).then(function () { toast('해지 신청을 접수했습니다.'); setTimeout(function () { location.href = 'mypage.html'; }, 900); }).catch(function (e2) { err.textContent = e2.message; });
       };
     });
+  }
+  P.cancel = function (el) {
+    if (!ME) return needLogin();
+    shell('');
+    el.innerHTML = '<div class="wrap"><div class="form-wrap" style="max-width:640px"><div class="page-h" style="padding-top:0"><h1>해지 신청</h1><p><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p></div><div id="cf"></div></div></div>';
+    cancelBody($('cf'), new URLSearchParams(location.search).get('no') || '');
   };
+  /* 첫 화면 바로가기의 해지신청서: 화면을 옮기지 않고 창으로 띄운다 */
+  function cancelModal() {
+    var m = document.createElement('div'); m.className = 'cmodal';
+    m.innerHTML = '<div class="cbox xbox" role="dialog" aria-modal="true" aria-label="해지신청서"><h2>해지신청서</h2>' + (ME ? '<p class="cnote"><b>' + esc(ME.name) + '</b>님 · ' + esc(ME.dong) + '동 ' + esc(ME.ho) + '호</p><div class="xhost"></div>' : keepNote() + '<p class="cnote">해지 신청은 <b>로그인한 뒤</b> 신청하신 이용권을 골라 작성합니다.</p>') +
+      '<div class="crow" style="margin-top:12px"><button class="btn" type="button" data-x>닫기</button>' + (ME ? '' : '<a class="btn dark" href="login.html?next=cancel.html" style="display:flex;align-items:center;justify-content:center">로그인하기</a>') + '</div></div>';
+    document.body.appendChild(m);
+    m.onclick = function (e) { if (e.target === m || e.target.hasAttribute('data-x')) m.remove(); };
+    if (ME) cancelBody(m.querySelector('.xhost'), '');
+  }
+
+  /* ---------- 이용 안내 창: 모든 단지 첫 화면에서 한 번 띄운다 ('오늘 하루 보지 않기'를 누르면 그날은 안 뜬다) ---------- */
+  function guidePopup() {
+    var day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), KEY = 'cp_guide_hide';
+    try { if (localStorage.getItem(KEY) === day) return; } catch (e) {}
+    var K = Math.floor(+S.keepMonths) || 0, KB = Math.floor(+S.keepMonthsBig) || 0;
+    var m = document.createElement('div'); m.className = 'cmodal';
+    m.innerHTML = '<div class="cbox gbox" role="dialog" aria-modal="true" aria-label="이용 안내"><h2>이용 안내</h2><p class="cnote" style="margin-bottom:10px"><b>' + esc(S.name) + '</b> 커뮤니티 시설 이용권 신청 안내입니다.</p>' +
+      '<ol class="gsteps"><li><b>회원가입</b> 이름, 동·호수, 연락처로 한 번만 가입합니다.</li><li><b>이용권 신청</b> 이용할 시설을 골라 신청합니다.</li><li><b>관리자 확인</b> 확인이 끝나면 신청 상태가 "확정"으로 바뀝니다.</li><li><b>시설 이용</b> 첫 방문 때 출입 등록 후 이용합니다.</li></ol>' +
+      '<ul class="gnotes"><li>이용 요금은 <b>매월 관리비에 합산되어 청구</b>됩니다. 이 사이트에서는 결제하지 않습니다.</li>' +
+      (K ? '<li>처음 가입하시면 <b>' + K + '개월</b>' + (KB > K ? '(가족 4인 이상은 <b>' + KB + '개월</b>)' : '') + ' 유지 의무가 있어, 그 전에는 해지 신청이 불가능합니다.</li>' : '') +
+      '<li>해지는 첫 화면의 <b>해지신청서</b>에서 신청합니다.</li></ul>' +
+      '<div class="crow"><button class="btn" type="button" data-day>오늘 하루 보지 않기</button><button class="btn dark" type="button" data-x>확인</button></div></div>';
+    document.body.appendChild(m);
+    m.onclick = function (e) {
+      if (e.target.hasAttribute('data-day')) { try { localStorage.setItem(KEY, day); } catch (e2) {} m.remove(); }
+      else if (e.target === m || e.target.hasAttribute('data-x')) m.remove();
+    };
+  }
 
   /* ---------- 마이페이지: 신청내역 + 내 정보 ---------- */
   P.mypage = function (el) {
